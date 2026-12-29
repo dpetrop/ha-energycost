@@ -1,7 +1,13 @@
 # EnergyCost changelog
 
-- Document version: 4
+- Document version: 7
 - Last modified: 2026-12-29
+
+## 1.2.0 · 2026-12-29
+
+- Group optional wizard fields in expandable sections. Refresh both visual guides with dual-zone and monthly price examples.
+
+- Schedule local monthly prices, choose tier and billing periods, and track provisional costs. Compare retained bills, correct a selected period and export CSV. Existing entries keep manual periods.
 
 ## 1.1.0 · 2026-12-29
 

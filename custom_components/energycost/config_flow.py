@@ -4,11 +4,13 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from homeassistant.core import callback
+from homeassistant.data_entry_flow import section
 from homeassistant.util import dt as dt_util
 from .billing import DATES, GRID, LEVELS, OTHER, PRICES, number, profiles, validate
 from .billing import ChangeError, LOW_GRID, STATEMENT, charge_values, plan_labels, signed
 from .settlement import settle
 from .tracking import tree
+from .cycles import KEYS, enabled, next_cycle, prices, revise, shift
 from .solar import windows
 from homeassistant.helpers.selector import DateSelector, TextSelector, TextSelectorConfig
 import voluptuous as vol
@@ -47,13 +49,53 @@ class EnergyCostFlow(config_entries.ConfigFlow, domain="energycost"):
         return BillingOptions()
 
 
+GROUPS = {
+    "extras": "source scheme timed".split(),
+    "timing": "cycle_day cycle_end forecast retention fallback".split(),
+    "children": "submeters allocation".split(),
+    "tiers": "mode basis threshold upper_rate".split(),
+    "terms": "discount service valid_from valid_until free_until discount_until discount_kwh".split(),
+    "late": "paid late_rate late_upper_rate late_fixed late_reduced_rate".split(),
+}
+
+
+def grouped(spec, data, names):
+    """Use native HA sections while keeping existing entry options flat."""
+    for name in names:
+        fields = {k: spec.pop(k) for k in list(spec) if str(k) in GROUPS[name]}
+        if not fields:
+            continue
+        show = {
+            "extras": data.get("scheme", "none") != "none" or data.get("timed"),
+            "timing": data.get("cycle") == "custom",
+            "children": data.get("submeters"),
+            "tiers": data.get("mode", "flat") != "flat",
+            "terms": any(data.get(k) not in (None, "", "0", "0.0") for k in GROUPS["terms"]),
+            "late": data.get("late"),
+        }[name]
+        spec[vol.Required(name)] = section(vol.Schema(fields), {"collapsed": not bool(show)})
+    return vol.Schema(spec)
+
+
+def unpack(values):
+    if values is None:
+        return None
+    data = dict(values)
+    for name in GROUPS:
+        if name in data:
+            data.update(data.pop(name))
+    return data
+
+
 def form(fields, data, choices=None):
     spec = {}
     for key in fields:
         validator = vol.In(choices[key]) if choices and key in choices else str
-        if key == "zone":
+        if key in ("basis", "cycle", "fallback"):
+            spec[vol.Optional(key, default=data.get(key) or choices[key][0])] = validator
+        elif key == "zone":
             spec[vol.Optional(key, default=data.get(key) or "off")] = validator
-        elif key in ("reconcile", "timed", "guided"):
+        elif key in ("reconcile", "timed", "guided", "monthly"):
             spec[vol.Optional(key, default=data.get(key, False))] = bool
         elif key in ("start", "end"):
             spec[vol.Required(key, **({"default": data[key]} if data.get(key) else {}))] = DateSelector()
@@ -67,7 +109,7 @@ def form(fields, data, choices=None):
             spec[vol.Required(key)] = validator
         else:
             spec[vol.Required(key, default=data.get(key, "0"))] = validator
-    return vol.Schema(spec)
+    return grouped(spec, data, ("extras", "timing", "children", "tiers", "terms"))
 
 
 class BillingOptions(config_entries.OptionsFlow):
@@ -75,6 +117,7 @@ class BillingOptions(config_entries.OptionsFlow):
 
     async def async_step_init(self, user_input=None):
         entry = self.config_entry
+        user_input = unpack(user_input)
         if user_input is None:
             self.data = {"level": "supply", "mode": "flat", "rate": format(Decimal(str(entry.data["rate"])), "f"),
                          "source": "manual", "start": dt_util.now().date().isoformat(),
@@ -82,6 +125,9 @@ class BillingOptions(config_entries.OptionsFlow):
             self.data.update(period="closed" if self.data.get("end") else "live",
                              scheme=self.data.get("scheme", "none"), timed=bool(self.data.get("windows")))
             self.data.setdefault("forecast", "average")
+            self.data.setdefault("cycle", "manual" if entry.options else "calendar")
+            self.data.setdefault("cycle_day", "1")
+            self.data.setdefault("retention", "6")
             self.data.setdefault("allocation", "variable")
             self.history = list(self.data.pop("tariff_history", []))
             self.data["provider"], self.data["plan"] = plan_labels(self.data)
@@ -97,6 +143,10 @@ class BillingOptions(config_entries.OptionsFlow):
             else:
                 self.warning = None
         if user_input is not None:
+            if user_input["period"] == "monthly":
+                return await self.async_step_monthly()
+            if user_input["period"] == "history":
+                return await self.async_step_history()
             if user_input.get("timed") and user_input["scheme"] == "net_metering":
                 self.warning = "invalid_special"
             else:
@@ -104,6 +154,11 @@ class BillingOptions(config_entries.OptionsFlow):
                 self.data["timed"] = user_input.get("timed", False)
                 self.data["advanced"] = "advanced" if self.data["timed"] or self.data["scheme"] != "none" else "standard"
                 return await self._period(None)
+        actions = ["live", "closed"]
+        if entry.options.get("monthly") and enabled(entry.options):
+            actions.append("monthly")
+        if entry.options and entry.runtime_data["data"].get("bills"):
+            actions.append("history")
         labels = {"manual": "Manual / Current"}
         labels.update({k: f"{v['provider']} {v['plan']} ({k})" for k, v in self.rows.items()})
         for i, record in enumerate(self.history):
@@ -113,8 +168,116 @@ class BillingOptions(config_entries.OptionsFlow):
         return self.async_show_form(step_id="init", errors={"base": self.warning} if self.warning else {},
             data_schema=form(["period", "source", "level", "scheme", "timed"],
                 {**self.data, "source": "manual", **(user_input or {})},
-                {"period": ["live", "closed"], "source": labels, "level": list(LEVELS),
+                {"period": actions, "source": labels, "level": list(LEVELS),
                  "scheme": ["none", "pv", "net_metering", "net_billing"]}))
+
+    async def async_step_monthly(self, user_input=None):
+        today = dt_util.now().date()
+        months = [today.isoformat()[:7], shift(today, 1).isoformat()[:7]]
+        state = self.config_entry.runtime_data["data"].get("cycle_state", {})
+        months += sorted({r["start"][:7] for r in state.get("rows", [])} - set(months))
+        self.revisions = {}
+        for item in self.config_entry.runtime_data["data"].get("bills", []):
+            if "contract" in item:
+                for r in item["rows"]:
+                    name = f'{r["start"][:7]} ({item["start"]} – {item["end"]})'
+                    self.revisions[name] = (item, r)
+        months.extend(self.revisions)
+        if user_input is None:
+            return self.async_show_form(step_id="monthly", data_schema=vol.Schema({
+                vol.Required("month", default=months[0]): vol.In(months)}))
+        selection = user_input["month"]
+        self.revision = self.revisions.get(selection)
+        self.month = selection[:7]
+        return await self.async_step_rates()
+
+    async def async_step_rates(self, user_input=None):
+        p = self.config_entry.options
+        user_input = unpack(user_input)
+        day = date.fromisoformat(self.month+"-01")
+        if self.revision:
+            item, base = self.revision
+            p = item["contract"]
+        else:
+            state = self.config_entry.runtime_data["data"].get("cycle_state", {})
+            base = prices(p, day, state.get("payment"))
+            if base.get("late"):
+                base["paid"] = state.get("payment", {}).get(self.month, base["paid"])
+        keys = ["rate", "fixed"]
+        if p.get("zone"):
+            keys.append("reduced_rate")
+        if p["mode"] != "flat":
+            keys.extend(["upper_rate", "threshold"])
+        values = base if self.revision else {**base, **base.get("ontime", {})}
+        schema = {vol.Required(k, description={"suggested_value": values[k]}): str for k in keys}
+        if not self.revision:
+            schema[vol.Optional("paid", default=base.get("paid", True))] = bool
+            for key in keys:
+                if key != "threshold":
+                    hint = {"suggested_value": base.get("late", {}).get(key, "")}
+                    schema[vol.Optional("late_"+key, description=hint)] = str
+        schema[vol.Required("confirm", default=False)] = bool
+        errors = {}
+        if user_input is not None:
+            try:
+                if not user_input["confirm"]:
+                    raise ValueError
+                rate = {k: format(number(user_input.get(k, base[k])), "f") for k in KEYS}
+                validate(charge_values({**p, **rate}, p["level"]))
+                alternate = [k for k in keys if k != "threshold"]
+                if any(user_input.get("late_"+k) for k in alternate):
+                    late = {k: format(number(user_input.get("late_"+k, "")), "f") for k in alternate}
+                    validate(charge_values({**p, **rate, **late}, p["level"]))
+                    paid = user_input.get("paid", True)
+                    rate.update(paid=paid, ontime={k: rate[k] for k in alternate}, late=late)
+                    if not paid:
+                        rate.update(late)
+                if self.revision:
+                    if item not in self.config_entry.runtime_data["data"]["bills"]:
+                        raise ValueError
+                    revise(item, self.month, rate)
+                    await self.config_entry.runtime_data["store"].async_save(self.config_entry.runtime_data["data"])
+                    self.config_entry.runtime_data["refresh"]()
+                    return self.async_create_entry(title="", data=dict(self.config_entry.options))
+                if p.get("valid_until") and day.isoformat() > p["valid_until"]:
+                    raise ValueError
+            except ValueError:
+                errors["base"] = "invalid_tariff"
+            else:
+                runtime = self.config_entry.runtime_data
+                payment = runtime["data"].get("cycle_state", {}).get("payment", {})
+                if self.month in payment:
+                    del payment[self.month]
+                    if p.get("schedule", {}).get(self.month) == rate:
+                        runtime["refresh"]()
+                        await runtime["store"].async_save(runtime["data"])
+                schedule = dict(p.get("schedule", {}))
+                schedule[self.month] = rate
+                keep = shift(dt_util.now().date(), -max(3, int(p["retention"]))).isoformat()[:7]
+                latest = max((key for key in schedule if key < keep), default=None)
+                schedule = {k: v for k, v in schedule.items() if k >= keep or k == latest}
+                return self.async_create_entry(title="", data={**p, "schedule": schedule})
+        return self.async_show_form(step_id="rates", data_schema=grouped(schema, base, ("late",)),
+            description_placeholders={"month": self.month if not self.revision else f"{self.month} · {item['start']} – {item['end']}"}, errors=errors)
+
+    async def async_step_history(self, user_input=None):
+        data = self.config_entry.runtime_data["data"]
+        items = data.get("bills", [])
+        choices = {b["start"]: f'{b["start"]} – {b["end"]} · {b["charges"].get("total", "—")} €'
+                   for b in reversed(items)}
+        errors = {}
+        if user_input is not None:
+            try:
+                item = next(b for b in reversed(items) if b["start"] == user_input["bill"])
+                item["actual"] = format(signed(user_input["actual"]), "f")
+            except (ValueError, StopIteration):
+                errors["base"] = "invalid_period"
+            else:
+                await self.config_entry.runtime_data["store"].async_save(data)
+                self.config_entry.runtime_data["refresh"]()
+                return self.async_create_entry(title="", data=dict(self.config_entry.options))
+        return self.async_show_form(step_id="history", errors=errors, data_schema=vol.Schema({
+            vol.Required("bill"): vol.In(choices), vol.Required("actual"): str}))
 
     async def async_step_closed(self, user_input=None):
         return await self._period(user_input)
@@ -124,6 +287,7 @@ class BillingOptions(config_entries.OptionsFlow):
 
     async def _period(self, user_input):
         entry = self.config_entry
+        user_input = unpack(user_input)
         step = self.data["period"]
         fields = ["start", "opening"]
         fields += (["end", "closing", "actual", "reconcile", "guided"] if step == "closed"
@@ -131,7 +295,7 @@ class BillingOptions(config_entries.OptionsFlow):
         if self.data["advanced"] == "advanced" and "guided" in fields:
             fields.remove("guided")
         if step == "live" and self.data["advanced"] == "standard":
-            fields.append("zone")
+            fields.extend(["zone", "cycle", "cycle_day", "retention", "monthly", "fallback"])
         errors = {}
         if user_input is not None:
             try:
@@ -152,6 +316,27 @@ class BillingOptions(config_entries.OptionsFlow):
                 unit = state.attributes.get("unit_of_measurement") if state else None
                 if unit not in ("Wh", "kWh"):
                     raise ValueError
+                if not closed and self.data["advanced"] == "standard":
+                    cycle = user_input["cycle"]
+                    if (not user_input["cycle_day"].isascii() or not user_input["cycle_day"].isdigit()
+                            or not 1 <= int(user_input["cycle_day"]) <= 31
+                            or not user_input["retention"].isascii() or not user_input["retention"].isdigit()
+                            or not 1 <= int(user_input["retention"]) <= 60):
+                        raise ValueError
+                    if cycle != "manual":
+                        user_input.pop("cycle_end", None)
+                    if enabled(user_input) and user_input.get("submeters", "").strip():
+                        errors["base"] = "cycle_conflict"
+                        raise ValueError
+                    if enabled(user_input):
+                        start = date.fromisoformat(user_input["start"])
+                        edge = next_cycle(user_input, start)
+                        if (shift(start, 1) <= dt_util.now().date() or (edge and edge <= dt_util.now().date())):
+                            old = entry.options
+                            if not enabled(old) or any(user_input.get(k) != old.get(k) for k in
+                                    ("start", "opening", "cycle", "cycle_day")):
+                                errors["base"] = "cycle_start"
+                                raise ValueError
                 if user_input.get("cycle_end") and (closed or date.fromisoformat(user_input["cycle_end"]) < dt_util.now().date()):
                     raise ValueError
                 for key in tree(entry.data["meter"], user_input.get("submeters", "")):
@@ -162,7 +347,7 @@ class BillingOptions(config_entries.OptionsFlow):
                             or key == "sensor.unallocated"):
                         raise ValueError
             except ValueError:
-                errors["base"] = "invalid_period"
+                errors.setdefault("base", "invalid_period")
             else:
                 source = self.data["source"]
                 if (any(self.data.get(k, "") != user_input.get(k, "") for k in ("start", "end"))
@@ -174,6 +359,12 @@ class BillingOptions(config_entries.OptionsFlow):
                 for name in list(self.data):
                     if name == "zone" or name.startswith("zone_"):
                         del self.data[name]
+                if closed or self.data["advanced"] == "advanced":
+                    self.data.update(cycle="manual", monthly=False)
+                if source != "manual":
+                    self.data["basis"] = "period"
+                if source != "manual" or not user_input.get("monthly") or user_input["start"] != self.data.get("start"):
+                    self.data.pop("schedule", None)
                 self.data.update(unit=unit, end="", closing="", actual="", cycle_end="", submeters="")
                 self.data.update(user_input)
                 if self.data.get("zone") == "off":
@@ -194,22 +385,24 @@ class BillingOptions(config_entries.OptionsFlow):
         return self.async_show_form(step_id=step, errors=errors,
             description_placeholders={"unit": self.unit or "Wh/kWh"},
             data_schema=form(fields, {**self.data, **(user_input or {})}, {
+                "cycle": ["calendar", "custom", "manual"],
+                "fallback": ["previous", "average", "unavailable"],
                 "zone": ["off", "deddie", "meter"],
                 "forecast": ["average", "rolling", "weighted"],
                 "allocation": ["variable", "supply", "full"]}))
 
     @staticmethod
     def _snapshot(data):
-        keys = ["provider", "plan", "contract_name", "mode", *PRICES, *DATES, *GRID, *OTHER]
+        keys = ["provider", "plan", "contract_name", "mode", "basis", *PRICES, *DATES, *GRID, *OTHER]
         return {key: data.get(key, "") for key in keys}
 
     async def async_step_prices(self, user_input=None):
-        fields = ["provider", "plan", "mode", *PRICES, *DATES, "discount_kwh"]
-        if self.data["advanced"] == "advanced" or self.data.get("zone"):
+        fields = ["provider", "plan", "mode", "basis", *PRICES, *DATES, "discount_kwh"]
+        if self.data["advanced"] == "advanced" or self.data.get("zone") or enabled(self.data):
             self.data["low_kwh"] = "0"
         elif self.data["level"] == "supply" or self.data.get("end"):
             fields.append("low_kwh")
-        return self._step("prices", fields, user_input,
+        return self._step("prices", fields, unpack(user_input),
                           None if self.data["level"] == "supply" else "grid")
 
     async def async_step_grid(self, user_input=None):
@@ -229,6 +422,24 @@ class BillingOptions(config_entries.OptionsFlow):
                 for key in PRICES + GRID + OTHER:
                     candidate.setdefault(key, "0")
                 if step == "prices":
+                    old = self.config_entry.options
+                    if candidate.get("schedule") and any(candidate.get(k) != old.get(k)
+                            for k in ("mode", "provider", "plan", "zone", "basis")):
+                        candidate.pop("schedule")
+                    if candidate.get("mode") == "flat":
+                        candidate["basis"] = "period"
+                    if (candidate.get("basis") == "calendar"
+                            and (candidate["advanced"] == "advanced" or candidate.get("submeters")
+                                 or candidate["start"][:7] != (candidate.get("end") or dt_util.now().date().isoformat())[:7]
+                                 and (candidate.get("end") or not enabled(self.config_entry.options)))):
+                        raise ValueError
+                    if candidate.get("schedule") and any(candidate.get(k) != old.get(k) for k in KEYS):
+                        errors["base"] = "use_monthly"
+                        raise ValueError
+                    if enabled(candidate) and (number(candidate.get("low_kwh") or 0)
+                            or (candidate.get("monthly") and number(candidate["discount"]))):
+                        errors["base"] = "cycle_conflict"
+                        raise ValueError
                     candidate["contract_name"] = " ".join(
                         candidate[k].strip() for k in ("provider", "plan") if candidate[k].strip()
                     )
@@ -256,7 +467,7 @@ class BillingOptions(config_entries.OptionsFlow):
                 if candidate.get("valid_until") and end > date.fromisoformat(candidate["valid_until"]):
                     raise ValueError
             except ValueError:
-                errors["base"] = "invalid_tariff"
+                errors.setdefault("base", "invalid_tariff")
             else:
                 self.data = candidate
                 if not following:
@@ -266,7 +477,7 @@ class BillingOptions(config_entries.OptionsFlow):
                     return self._finish(candidate)
                 return self._step(following, GRID if following == "grid" else OTHER, None, None)
         return self.async_show_form(step_id=step, errors=errors,
-            data_schema=form(fields, {**self.data, **(values or {})}, {"mode": ["flat", "progressive", "threshold"]}))
+            data_schema=form(fields, {**self.data, **(values or {})}, {"basis": ["period", "days30", "calendar"], "mode": ["flat", "progressive", "threshold"]}))
 
     async def async_step_special(self, user_input=None):
         return self._special(user_input)

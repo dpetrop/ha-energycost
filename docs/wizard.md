@@ -1,7 +1,9 @@
 # EnergyCost · Visual setup guide
 
-- Document version: 4
+- Document version: 6
 - Last modified: 2026-12-29
+
+**Tracking a meter?** Start with [live settings](#ongoing-monitoring). The numbered example checks a finished bill. To update a price, jump to [monthly prices](#monthly-prices).
 
 [Ελληνικά](wizard.el.md) · [Detailed settings](guide.md) · [HA Green example](green.md)
 
@@ -17,7 +19,7 @@ Open **Settings → Devices & services → Add integration → EnergyCost**. Cho
 
 ### 2. Choose a workflow
 
-No file is required. If a local catalog exists you can select a row and edit it. For this example choose **closed**, **Manual / Current**, **full** and **none**. Leave **Use time windows** off. For ongoing monitoring select **live** instead. **supply** stops at supplier charges and **regulated** includes network charges.
+Open **Plan source, solar and time windows** to choose a CSV, solar setup or hourly offer. Otherwise leave the section closed. **monthly** appears only after enabling monthly prices. If a local catalog exists you can select a row and edit it. For this example choose **closed**, **Manual / Current**, **full** and **none**. Leave **Use time windows** off. For ongoing monitoring select **live** instead. **supply** stops at supplier charges and **regulated** includes network charges.
 
 [![Choose a workflow](images/wizard/en/init.png)](images/wizard/en/init.png)
 
@@ -73,9 +75,19 @@ Energy €31.80 + fixed €3 + YKO €0.60 = **€35.40**. After movements the p
 
 ### Ongoing monitoring
 
-Select **live** at the start. Enter the initial date and cumulative reading. The sensor supplies the current reading. The expected end date and submeters are optional. Continue with the same supply and charge screens.
+Choose **Configure → live → full**. For a standard dual-zone plan leave the solar section closed. Enter the cumulative reading on the first day of tracking. In this example the meter was at 1,000 kWh and is now at 1,300 kWh. Choose **deddie**, **calendar** and **Prices change monthly**. The first cycle can be partial.
 
 [![Ongoing monitoring](images/wizard/en/live.png)](images/wizard/en/live.png)
+
+Open **Cycle details, forecast and history** for a custom day, manual forecast end, or retention. Keep **previous** to flag estimated prices when a new price is missing. **Submeters and cost allocation** requires a manual cycle without monthly prices.
+
+![Cycle details](images/wizard/en/timing.png)
+
+### Γ1/Γ1Ν tiers
+
+In **Supply → Tiered pricing**, choose **threshold**, **days30** and the threshold stated in the contract. Enter both normal prices and the reduced price. Use the supplier’s final rates for the chosen month. Leave **Discounts, services and contract dates** closed if there are no additional terms. The rates below are illustrative.
+
+![Threshold and 30-day basis](images/wizard/en/tiers.png)
 
 ### Live dual-zone billing from 1.1.0
 
@@ -88,6 +100,20 @@ Choose **live → full**, **none** and leave **Use time windows** off. Under **A
 **meter** with a 100 kWh opening on the reduced register. A current reading of 160 kWh gives 60 reduced kWh.
 
 ![Reduced register](images/wizard/en/register.png)
+
+### Monthly prices
+
+After completing setup, open **Configure → Billing mode → monthly → Submit**. Select the current or next month. Only select a dated closed period if correcting it.
+
+![Choose a month](images/wizard/en/monthly.png)
+
+Check the fixed fee, normal rates, reduced rate and limit. These are sample values, not a January price announcement. Choose **Confirm these rates → Submit**. Keep the existing meter readings.
+
+![Final monthly prices](images/wizard/en/rates.png)
+
+If payment timing affects the rate, expand **On time payment and late rates** before submitting. Fill in all **Late** fields, including unchanged amounts. Use **On time payment** to choose the applicable set. Leave the section untouched if you have only one set.
+
+![Optional late prices](images/wizard/en/payment.png)
 
 ### Enter intervals as text
 

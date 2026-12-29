@@ -1,7 +1,19 @@
 # Configure EnergyCost
 
-- Document version: 7
+- Document version: 9
 - Last modified: 2026-12-29
+
+## Monthly rates and billing cycles
+
+See [the new forms](wizard.md#ongoing-monitoring). Open **Plan source, solar and time windows** for CSV or solar, **Cycle details, forecast and history** for cycle settings, and **Tiered pricing** for threshold plans. **Discounts, services and contract dates** contains additional terms. Existing populated fields keep their values when collapsed.
+
+1. Open **Settings → Devices & services → EnergyCost → Configure**, then choose **live**. Existing supplies keep manual periods. New supplies default to **Billing cycle → calendar** from the first of each month. **custom** starts on your chosen day or the last day of shorter months. **manual** keeps the period open. Only manual forecasts use **Expected billing end**.
+2. When enabling tracking, choose a **Period start** within both the current month and cycle. Enter the cumulative reading at that point under **Opening meter reading**. Starting today with today's reading gives a partial first bill. Choose **deddie** or **meter** for dual zones. For solar, hourly windows, submeters or fixed reduced quantities use manual periods without monthly updates or calendar tiers.
+3. For variable plans enable **Prices change monthly** and enter final prices with **Discount** set to 0. Leave monthly changes off for fixed plans. **Tier threshold basis** supports **period** for one limit across the bill, **calendar** for a fresh limit each month, and **days30** for a limit proportional to billing days. For Γ1/Γ1Ν with 200 kWh per 30 days choose **threshold**, **days30** and 200. Over 45 days, 300 normal kWh exactly meets the limit. The current tier is provisional until closing.
+4. Use **Configure → Billing mode → monthly**. Choose a month, check rates, fixed fee and limit, select **Confirm these rates** and press **Submit**. You can schedule next month early. If paying late changes the price, open **On time payment and late rates** and complete every **Late** field including unchanged fees. The **On time payment** switch selects between both sets for the current month. It is unavailable without alternate prices.
+5. Add **Rate status** to your dashboard. **previous** uses the last entered prices with an `estimated_rates` warning. **average** needs the preceding three confirmed months and keeps the latest threshold. With insufficient data or **unavailable**, `missing_rates` leaves kWh visible and withholds costs. Use **monthly** to enter confirmed prices manually. No online retrieval is performed.
+6. At Greek midnight the integration uses the last available sample of the previous day, allowing at most ten minutes between checks. This is a boundary estimate. If `missing_boundary` appears, enter a new start and matching readings. Missing kWh are never guessed. Forecasts for bills crossing months may be unavailable.
+7. Automatic cycles keep bills locally for six months by default (**Bill history in months**, 1–60). Use **Configure → Billing mode → history** to enter an actual amount for the same scope. The latest difference on **Rate status** is estimate minus actual. To correct a closed period in **monthly**, select the month with dates in parentheses. The original estimate is retained. As an administrator open **Developer tools → Actions → EnergyCost: Export history**, select the supply and press **Perform action**. Copy the `csv` response. Each row represents a price interval, with bill totals only on the first row per bill. Retention covers the local bill archive independently of Recorder and backups.
 
 [Installation](../README.md) · [Ελληνικά](guide.el.md)
 
@@ -32,7 +44,7 @@ Open **Settings → Devices & services → EnergyCost → Configure**. Dates are
 | Period start / Opening meter reading | Reading at the start of the first day in the main sensor's unit. Never use zero unless that was the reading. |
 | Period end / Closing meter reading | Shown only for closed periods. For a closed bill enter both, using the same meter unit. |
 | Actual period cost € | Optional for closed periods. Difference is estimated total minus this amount, before export credit. |
-| Expected billing end | Optional last day for a live bill forecast. Set a new start and opening when the next cycle begins. |
+| Expected billing end | Optional last day for a live bill forecast. In manual mode set a new start and opening at the next cycle. |
 
 **Worked example.** For a synthetic Shelly-style `sensor.grid_import` in Wh, readings of 1000000 and 1300000 yield 300 kWh. A rate of 0.12 with a 0.02 discount means 0.10 per normal kWh. Do not apply a discount twice.
 
@@ -44,7 +56,7 @@ In **Configure** select **live**, **full**, **Solar setup → none** and disable
 - **deddie** estimates the split from main meter changes. Verify your [DEDDIE schedule](https://apps.deddie.gr/ccrWebapp/dizoniko.html) first. Athens time, November–March 02:00–05:00 and 12:00–15:00, April–October 02:00–04:00 and 11:00–15:00. Enter **Reduced kWh so far**, or 0 at the start. Leave blank on same-period edits to keep tracking. No backfill. Short intervals crossing a boundary are split by time. Re-enter measured reduced kWh if a gap between changes exceeds 15 minutes across a boundary or exceeds 24 hours. Start a new period after a meter reset.
 - **off** keeps single-zone tracking or manual reduced usage for **supply**.
 
-Enter **Reduced rate** and the tier rule under **Supply**. Thresholds apply to normal usage. Both **regulated** and **full** require the three reduced YKO rates and a band rounding rule. The `normal_kwh` and `reduced_kwh` sensors sum to consumption. **full** estimates period charges before advances, deposits and balances. Projections use the observed zone mix. For monthly tariffs set a new start, opening readings and prices each month. **Expected billing end** only sets the forecast horizon.
+Enter **Reduced rate** and the tier rule under **Supply**. Thresholds apply to normal usage. Both **regulated** and **full** require the three reduced YKO rates and a band rounding rule. The `normal_kwh` and `reduced_kwh` sensors sum to consumption. **full** estimates period charges before advances, deposits and balances. Projections use the observed zone mix. Use **monthly** to change monthly rates. **Expected billing end** only sets the forecast horizon.
 
 ## Manual plans and CSV
 
@@ -57,7 +69,7 @@ Select **Configure → Plan source → Manual / Current**. Choose the scope, ent
 Copy [energycost.csv](../examples/energycost.csv) to `/config/energycost.csv`. Keep the header and column order, use UTF-8, semicolons and a decimal point or comma without thousands separators. Keep all columns. Numeric cells may be blank in the catalog. Complete missing fields for your selected scope in the forms. Edits are saved to the supply and never written back to the file. Zero is a real price. Do not enter it for unknown charges. Each row has a unique lowercase `id` with digits, underscores or hyphens allowed. Reserve `manual`. Reopen **Configure**, select the row and save to apply changes. Editing the file alone leaves active contracts unchanged.
 
 - `provider` and `plan` are labels. Optional `valid_from` and `valid_until` bound a single contract. Split periods crossing a contract change at an actual reading.
-- `rate`, `discount`, `upper_rate` and `reduced_rate` are €/kWh. With `flat` all normal usage has one rate. Above `threshold` kWh, `progressive` charges the higher band only on excess and `threshold` applies the second rate to all normal units. The limit covers the selected period. Reduced kWh must be included in total import. Select automatic tracking for live dual-zone regulated or full costs.
+- `rate`, `discount`, `upper_rate` and `reduced_rate` are €/kWh. With `flat` all normal usage has one rate. Above `threshold` kWh, `progressive` charges the higher band only on excess and `threshold` applies the second rate to all normal units. Choose the limit basis under **Tier threshold basis**. Reduced kWh must be included in total import. Select automatic tracking for live dual-zone regulated or full costs.
 - `fixed` and `service` are prorated over 30 days. `free_until` waives service through that date. If `discount_until` falls inside the period, supply the eligible normal kWh separately.
 - `kva` is contracted power. `capacity` is €/kVA per 365 days. `transmission`, `network`, `yko1`–`yko3`, `etmear` and `excise` are €/kWh. The reference model scales YKO limits of 1600 and 2000 kWh over 120 days.
 - Enter percentages as 6 for 6%. The model excludes ETMEAR from the special fee base and by default truncates VAT to cents on supply, regulated charges and excise. Enter annual amounts for `municipal`, `city`, `tap` and `ert` in €/365 days. A bill amount for N days converts to an annual estimate by multiplying by 365/N. Verify every coefficient against your own contract.

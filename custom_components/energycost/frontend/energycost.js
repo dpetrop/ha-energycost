@@ -1,4 +1,4 @@
-// EnergyCost 1.1.0 · self-contained Lovelace cards
+// EnergyCost 1.2.0 · self-contained Lovelace cards
 const names = {
   summary: ["Monthly energy", "Ενέργεια μήνα"],
   bill: ["Bill breakdown", "Ανάλυση λογαριασμού"],
@@ -207,6 +207,11 @@ class EnergyCard extends HTMLElement {
     if(this.kind==="solar" && val("production")==null)body=hint(tr("Solar readings unavailable. Check solar settings.","Λείπουν μετρήσεις παραγωγής. Ελέγξτε τις ρυθμίσεις φωτοβολταϊκών."));
     if(this.kind!=="efficiency" && !entity("total"))body=hint(tr("Check the supply prefix and configure billing.","Ελέγξτε το prefix και τη ρύθμιση χρέωσης."));
     else if(meta.issue && this.kind!=="efficiency")body+=hint(meta.issue);
+    if(["bill","summary","price"].includes(this.kind)){
+      const status=entity("rate_status")?.state;
+      if(status==="estimated_rates")body=hint(tr("Estimated prices. Confirm monthly rates.","Προσωρινές τιμές. Επιβεβαίωσε τις μηνιαίες χρεώσεις."))+body;
+      if(status==="missing_rates")body=hint(tr("Missing prices. Only consumption is available.","Λείπουν τιμές. Διατίθεται μόνο η κατανάλωση."))+body;
+    }
     const title=c.title||tr(...names[this.kind]);
     const html='<style>'+css+'</style><ha-card><header>'+logo+'<span>'+esc(title)+'</span>'+action+'</header>'+body+'</ha-card>';
     if(this.previous===html)return;

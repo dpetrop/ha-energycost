@@ -6,8 +6,10 @@
 
 [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-- Document version: 8
+- Document version: 9
 - Last modified: 2026-12-29
+
+**1.2.0** adds [local monthly prices, automatic billing cycles and CSV history](docs/guide.md#monthly-rates-and-billing-cycles).
 
 Estimate the cost of electricity in Greece from a cumulative import meter. Choose a billing period, see each charge, set a monthly budget and compare the estimate with a supplier bill. One configuration entry represents one supply.
 

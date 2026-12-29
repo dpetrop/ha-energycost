@@ -2,8 +2,10 @@
 from calendar import monthrange
 from datetime import date, timedelta
 from decimal import Decimal as D
+from zoneinfo import ZoneInfo
 
 from .billing import bill, money, number
+from .cycles import KEYS, advance, compute, enabled
 from .settlement import active, settle
 from .dual import reduced_usage, predict_low
 from .tracking import allocate, observe, periods, project
@@ -31,6 +33,8 @@ def update(hass, entry, now, nodes, values):
     p, runtime = entry.options, entry.runtime_data
     data = runtime["data"]
     root = entry.data["meter"]
+    if enabled(p):
+        now = now.astimezone(ZoneInfo("Europe/Athens"))
     today = now.date()
     start = date.fromisoformat(p["start"])
     log = data.setdefault("log", {})
@@ -70,10 +74,45 @@ def update(hass, entry, now, nodes, values):
         low = reduced_usage(p, data, now, usage_total, register)
         values.update(reduced_kwh=low, normal_kwh=usage_total-low)
         pricing = dict(p, low_kwh=format(low, "f"))
-    values.update(settle(pricing, usage_total, today, now, data, lambda key: reading(hass.states.get(key))))
+    warning = None
+    month_low = low
+    multi = False
+    if enabled(p):
+        start, edge, rows, usage_total, reduced = advance(p, data, now, usage_total, low or D(0))
+        state_cycle = data["cycle_state"]
+        opening = current - usage_total
+        multi = len(rows) > 1
+        latest = rows[-1]
+        if low is not None:
+            month_low = low-D(state_cycle["month_low"]) if state_cycle.get("month") == today.replace(day=1).isoformat() else None
+            low = reduced
+            values.update(reduced_kwh=low, normal_kwh=usage_total-low)
+        p = dict(p, **{k: latest[k] for k in KEYS})
+        if edge:
+            p["cycle_end"] = (edge-timedelta(days=1)).isoformat()
+        statuses = {r["status"] for r in rows}
+        if "missing" in statuses:
+            warning = "missing_rates"
+        elif statuses != {"confirmed"}:
+            warning = "estimated_rates"
+        runtime["cycle"] = dict(period_start=start.isoformat(), opening_kwh=str(opening),
+                                paid=latest.get("paid"), rate_status=latest["status"], bill_status=warning or "confirmed",
+                                price_month=today.isoformat()[:7], price_segments=len(rows),
+                                next_cycle=edge.isoformat() if edge else None)
+        runtime["rate"] = None if latest["status"] == "missing" else number(latest["rate"])
+        values["consumption"] = usage_total
+        values["rate_status"] = warning or "confirmed"
+        if warning == "missing_rates":
+            runtime["quality"] = warning
+            return None
+        values.update(compute(p, rows))
+    else:
+        values.update(settle(pricing, usage_total, today, now, data, lambda key: reading(hass.states.get(key))))
     values["consumption"] = usage_total
     starts = dict(log["starts"])
     starts[start.isoformat()] = str(opening)
+    if enabled(p) and state_cycle.get("month"):
+        starts[state_cycle["month"]] = str(current-D(state_cycle["last"]["total"])+D(state_cycle["month_base"]))
     # Recent completed days require readings on both sides of each interval.
     recent = {}
     for offset in range(1, 32):
@@ -93,12 +132,12 @@ def update(hass, entry, now, nodes, values):
         if usage < 0:
             continue
         values[f"energy_{key}"] = usage
-        if key == "month" and day >= start:
-            values["month_cost"] = values["total"] if day == start else estimate(p, day, today, usage)
+        if key == "month" and (day >= start or enabled(p)):
+            values["month_cost"] = values["total"] if day == start else estimate(p, day, today, usage, month_low if enabled(p) else None)
             future = project(now, day, month_end, usage, starts, mode)
             values["forecast_month_energy"] = future
             values["forecast_month_cost"] = estimate(p, day, month_end, future,
-                predict_low(usage, low, future) if low is not None and day == start else None)
+                predict_low(usage, month_low, future) if month_low is not None and (day == start or enabled(p)) else None)
     # Previous month and completed days only when both boundaries exist.
     month = today.replace(day=1)
     previous = (month-timedelta(days=1)).replace(day=1)
@@ -120,6 +159,8 @@ def update(hass, entry, now, nodes, values):
         runtime["quality"] = "incomplete_tariff"
     else:
         runtime["quality"] = "ready"
+    if warning:
+        runtime["quality"] = warning
     budget = number(data.get("budget", 0))
     cost = values.get("month_cost")
     if budget and cost is not None:
@@ -131,7 +172,7 @@ def update(hass, entry, now, nodes, values):
             runtime["budget_at_risk"] = forecast > budget
     if p.get("cycle_end"):
         end = date.fromisoformat(p["cycle_end"])
-        if today <= end:
+        if today <= end and not multi and (not enabled(p) or end.replace(day=1) == today.replace(day=1)):
             predicted = project(now, start, end, current-opening, starts, mode)
             values["forecast_bill"] = estimate(p, start, end, predicted,
                 predict_low(usage_total, low, predicted) if low is not None else None)

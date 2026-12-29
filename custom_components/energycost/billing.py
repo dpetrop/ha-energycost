@@ -179,7 +179,39 @@ def rate_days(p, rates, start, end):
     return weighted
 
 
-def bill(p, start, end, total, reduced=0, *, supplied=None, yko=None, timed=None):
+def excess(mode, basis, limit, days, normal):
+    if mode == "flat":
+        return D(0)
+    factor, span = (30, days) if basis == "days30" else (1, 1)
+    if normal * factor <= limit * span:
+        return D(0)
+    return normal if mode == "threshold" else normal - limit * span / factor
+
+
+def split_supply(p, rows, days, normal, low):
+    """Apply each month's prices before rounding. Grid bands span the bill."""
+    if (sum(r["normal"] for r in rows) != normal or sum(r["low"] for r in rows) != low
+            or sum(r["days"] for r in rows) != days):
+        raise ValueError("Incomplete price coverage")
+    basis = p.get("basis", "period")
+    energy = reduced = fixed = used = D(0)
+    for r in rows:
+        k = r["normal"]
+        limit = number(r["threshold"])
+        if basis == "calendar":
+            above = excess(p["mode"], basis, limit, r["days"], k)
+        elif p["mode"] == "threshold":
+            above = k if excess("threshold", basis, limit, days, normal) else D(0)
+        else:
+            above = min(k, excess(p["mode"], basis, limit, days, used+k))
+        used += k
+        energy += (k-above)*number(r["rate"]) + above*number(r["upper_rate"])
+        reduced += r["low"]*number(r["reduced_rate"])
+        fixed += r["days"]*number(r["fixed"])
+    return dict(energy=money(energy), reduced=money(reduced), fixed=money(fixed/30))
+
+
+def bill(p, start, end, total, reduced=0, *, supplied=None, yko=None, timed=None, parts=None):
     """Inclusive dates. Total includes the reduced-zone subset."""
     p = charge_values(p, p["level"])
     validate(p)
@@ -194,9 +226,11 @@ def bill(p, start, end, total, reduced=0, *, supplied=None, yko=None, timed=None
     v = {key: number(p[key]) for key in PRICES + GRID + OTHER}
     weighted = rate_days(p, v, start, end)
     normal = k - low if supplied is None else supplied
-    above = D(0)
-    if p["mode"] != "flat" and normal > v["threshold"]:
-        above = normal if p["mode"] == "threshold" else normal - v["threshold"]
+    basis = p.get("basis", "period")
+    if (basis == "calendar" and p["mode"] != "flat" and not parts
+            and start.replace(day=1) != end.replace(day=1)):
+        raise ValueError("Calendar tiers need monthly readings")
+    above = excess(p["mode"], basis, v["threshold"], n, normal)
     eligible = normal
     if p.get("discount_until") and v["discount"]:
         cutoff = date.fromisoformat(p["discount_until"])
@@ -219,6 +253,8 @@ def bill(p, start, end, total, reduced=0, *, supplied=None, yko=None, timed=None
         "service": money(v["service"] * n / 30),
         "free_service": -money(v["service"] * free / 30),
     }
+    if parts:
+        out.update(split_supply(p, parts, n, normal, low))
     if p.get("segments"):
         if (not p.get("end") or supplied is not None or timed is not None
                 or p["mode"] != "flat" or v["discount"]):

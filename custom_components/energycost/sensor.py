@@ -10,6 +10,7 @@ from .billing import LOW_GRID, MOVEMENTS, number, signed
 from .settlement import settle
 from .solar import windows, slot
 from .live import update
+from .cycles import enabled
 from .tracking import tree
 
 GROUPS = {
@@ -79,6 +80,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
         metrics["difference"] = Metric(entry, "difference", "EUR")
 
     if live:
+        if enabled(p):
+            metrics["rate_status"] = Metric(entry, "rate_status", None)
         metrics["history_days"] = Metric(entry, "history_days", "d")
         metrics["data_quality"] = Metric(entry, "data_quality", None)
         for unit, names in (
@@ -97,6 +100,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
     def refresh(event=None):
         runtime["recent"] = {}
         values = {}
+        runtime["cycle"] = {}
+        runtime["rate"] = None
         reason = allocation_issue = None
         runtime["budget_exceeded"] = runtime["budget_at_risk"] = None
         try:
@@ -113,18 +118,32 @@ async def async_setup_entry(hass, entry, async_add_entities):
         except ValueError as err:
             values.clear()
             reason = str(err)
+            if live and enabled(p) and reason.startswith("Missing midnight"):
+                values["rate_status"] = "missing_boundary"
+            if live and enabled(p) and "cycle_state" in runtime["data"]:
+                runtime["data"]["cycle_state"]["gap"] = True
             if live and p.get("zone"):
                 runtime["quality"] = ("check_reduced_readings"
                                       if runtime["data"].get("dual", {}).get("gap")
                                       else "unavailable_data")
         if live:
-            if not values:
+            if reason or not values:
                 runtime["data"].setdefault("log", {})["gap"] = True
             values["data_quality"] = ("reset" if runtime["data"].get("log", {}).get("reset")
                                       else runtime["quality"] if reason and p.get("zone")
                                       else "unavailable_data" if reason
                                       else "submeter_issue" if allocation_issue
                                       else runtime.get("quality"))
+            if enabled(p):
+                rate.set_value(runtime["rate"])
+                bills = runtime["data"].get("bills", [])
+                last = bills[-1] if bills else {}
+                actual = last.get("actual")
+                amount = last.get("charges", {}).get("total")
+                metrics["rate_status"]._attr_extra_state_attributes = {
+                    "retained_bills": len(bills), "previous_total": amount, "actual": actual,
+                    "difference": str(Decimal(amount)-Decimal(actual)) if amount and actual else None,
+                    **runtime["cycle"]}
             metrics["history_days"]._attr_extra_state_attributes = {"daily_kwh": runtime["recent"]}
             if p.get("windows"):
                 now = dt_util.now()
@@ -135,14 +154,26 @@ async def async_setup_entry(hass, entry, async_add_entities):
                     idx = slot(rules, instant)
                     values[key] = rules[idx][3] if idx >= 0 else number(p["rate"])
                 runtime["free_energy_now"] = values["current_price"] == 0
-            if not runtime.get("pending"):
+            new_checkpoint = False
+            if enabled(p) and runtime["cycle"]:
+                checkpoint = (runtime["cycle"]["period_start"], runtime["cycle"]["price_month"])
+                if checkpoint != runtime.get("checkpoint"):
+                    runtime["checkpoint"] = checkpoint
+                    new_checkpoint = True
+            if not runtime.get("pending") or new_checkpoint:
                 runtime["pending"] = True
 
                 def snapshot():
                     runtime["pending"] = False
                     return runtime["data"]
 
-                runtime["store"].async_delay_save(snapshot, 30)
+                runtime["store"].async_delay_save(snapshot, 1 if new_checkpoint else 30)
+            payment = runtime.get("payment")
+            if payment and payment.hass and payment.entity_id:
+                status = (payment.available, payment.is_on)
+                if runtime.get("last_payment") != status:
+                    runtime["last_payment"] = status
+                    payment.async_write_ha_state()
             for flag in runtime["flags"].values():
                 if flag.hass and flag.entity_id:
                     flag.async_write_ha_state()
@@ -152,6 +183,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
             "period_start": p["start"], "level": p["level"], "issue": reason,
             "period_end": p.get("end") or dt_util.now().date().isoformat(),
             "rate_changes": len((p.get("changes") or "").strip().splitlines()),
+            **runtime["cycle"],
             "statement_kind": p.get("kind"), "estimated": True, "meter": meter,
         }
         for key, entity in metrics.items():

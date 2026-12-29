@@ -23,40 +23,63 @@
     "step": {
       "init": {
         "title": "What would you like to calculate?",
-        "description": "Choose **live** for ongoing tracking or **closed** to check a bill. **supply** covers supplier charges, **regulated** adds network and regulated charges, and **full** adds taxes and local fees.",
+        "description": "Choose **live** to track a meter or **closed** to check a bill. Choose **full** for taxes and local fees. For an existing monthly plan choose **monthly** to change prices.",
         "data": {
           "period": "Billing mode",
-          "source": "Plan source",
-          "level": "Cost scope",
-          "scheme": "Solar setup",
-          "timed": "Use time windows"
+          "level": "Cost scope"
         },
-        "data_description": {
-          "scheme": "Choose none without solar. Use pv to track generation without settlement.",
-          "timed": "For hourly offers or free hours, even without solar. Leave off for a simple reduced-zone kWh total.",
-          "source": "Use Manual / Current to enter or edit prices on the following screens. A local CSV can optionally prefill them."
+        "sections": {
+          "extras": {
+            "name": "Plan source, solar and time windows",
+            "data": {
+              "source": "Plan source",
+              "scheme": "Solar setup",
+              "timed": "Use time windows"
+            },
+            "data_description": {
+              "source": "Use Manual / Current to enter or edit prices on the following screens. A local CSV can optionally prefill them.",
+              "scheme": "Choose none without solar. Use pv to track generation without settlement.",
+              "timed": "For hourly offers or free hours, even without solar. Leave off for a simple reduced-zone kWh total."
+            }
+          }
         }
       },
       "prices": {
         "title": "Supply",
-        "description": "Provider and plan name are optional. Enter rates in €/kWh and dates as YYYY-MM-DD. Use 0 only for a zero charge.",
+        "description": "Enter €/kWh and the fixed fee. For Γ1/Γ1Ν open Tiered pricing and choose threshold and days30. For monthly changes use final prices after discounts.",
         "data": {
           "provider": "Provider",
           "plan": "Plan name",
-          "mode": "Tier rule",
           "rate": "Rate",
           "fixed": "Fixed €/month",
-          "discount": "Discount",
-          "service": "Service €/month",
-          "threshold": "Period threshold kWh",
-          "upper_rate": "Upper rate",
           "reduced_rate": "Reduced rate",
-          "valid_from": "Contract start",
-          "valid_until": "Contract end",
-          "free_until": "Free service through",
-          "discount_until": "Discount through",
-          "discount_kwh": "Eligible normal kWh if discount expires mid-period",
           "low_kwh": "Reduced kWh included in total"
+        },
+        "sections": {
+          "tiers": {
+            "name": "Tiered pricing",
+            "data": {
+              "mode": "Tier rule",
+              "basis": "Tier threshold basis",
+              "threshold": "Period threshold kWh",
+              "upper_rate": "Upper rate"
+            },
+            "data_description": {
+              "basis": "period uses a fixed limit. days30 scales it by billing days (Γ1/Γ1Ν). calendar resets each month."
+            }
+          },
+          "terms": {
+            "name": "Discounts, services and contract dates",
+            "data": {
+              "discount": "Discount",
+              "service": "Service €/month",
+              "valid_from": "Contract start",
+              "valid_until": "Contract end",
+              "free_until": "Free service through",
+              "discount_until": "Discount through",
+              "discount_kwh": "Eligible normal kWh if discount expires mid-period"
+            }
+          }
         }
       },
       "grid": {
@@ -133,20 +156,43 @@
       },
       "live": {
         "title": "Live tracking",
-        "description": "Meter unit **{unit}**. The sensor supplies the current reading. The billing end date and submeters are optional.",
+        "description": "Enter the cumulative reading in **{unit}** on the start date. Starting today? Use the current reading. For **custom**, open cycle details to set the day.",
         "data": {
           "start": "Period start",
           "opening": "Opening meter reading",
-          "cycle_end": "Expected billing end",
-          "forecast": "Forecast method",
-          "submeters": "Submeters, one per line",
-          "allocation": "Cost allocation",
-          "zone": "Automatic reduced zone"
+          "zone": "Automatic reduced zone",
+          "cycle": "Billing cycle",
+          "monthly": "Prices change monthly"
         },
         "data_description": {
           "opening": "Cumulative reading at the start of the period, in the sensor's unit. Use the reading at that time, even if it differs from today's value.",
-          "submeters": "sensor.child;main;kWh",
-          "zone": "off for standard pricing, deddie for the Greek seasonal schedule, meter for a separate cumulative reduced register."
+          "zone": "off for standard pricing, deddie for the Greek seasonal schedule, meter for a separate cumulative reduced register.",
+          "cycle": "calendar starts on the 1st, custom on your chosen day. Only manual uses Expected billing end."
+        },
+        "sections": {
+          "timing": {
+            "name": "Cycle details, forecast and history",
+            "data": {
+              "cycle_day": "Start day for custom (1–31)",
+              "cycle_end": "Expected billing end",
+              "forecast": "Forecast method",
+              "retention": "Bill history in months (1–60)",
+              "fallback": "If monthly prices are missing"
+            },
+            "data_description": {
+              "fallback": "previous uses the last rate with a warning. average needs three confirmed months. unavailable shows only consumption."
+            }
+          },
+          "children": {
+            "name": "Submeters and cost allocation",
+            "data": {
+              "submeters": "Submeters, one per line",
+              "allocation": "Cost allocation"
+            },
+            "data_description": {
+              "submeters": "sensor.child;main;kWh"
+            }
+          }
         }
       },
       "closed": {
@@ -193,6 +239,44 @@
           "low_yko2": "Reduced YKO 2 €/kWh",
           "low_yko3": "Reduced YKO 3 €/kWh"
         }
+      },
+      "monthly": {
+        "title": "Change monthly rates",
+        "data": {
+          "month": "Effective month"
+        },
+        "description": "A month followed by dates edits a closed bill. The original estimate is retained."
+      },
+      "rates": {
+        "title": "Rates for {month}",
+        "description": "Check the final rates for this month. Open payment settings only if late payment changes your rates.",
+        "data": {
+          "rate": "Rate",
+          "fixed": "Fixed €/month",
+          "reduced_rate": "Reduced rate",
+          "threshold": "Period threshold kWh",
+          "upper_rate": "Upper rate",
+          "confirm": "Confirm these rates"
+        },
+        "sections": {
+          "late": {
+            "name": "On time payment and late rates",
+            "data": {
+              "paid": "On time payment",
+              "late_rate": "Late · Rate",
+              "late_upper_rate": "Late · Upper rate",
+              "late_fixed": "Late · Fixed €/month",
+              "late_reduced_rate": "Late · Reduced rate"
+            }
+          }
+        }
+      },
+      "history": {
+        "title": "Compare with your bill",
+        "data": {
+          "bill": "Period and estimate",
+          "actual": "Billed amount for the same scope (€)"
+        }
       }
     },
     "error": {
@@ -203,7 +287,22 @@
       "invalid_statement": "Check amounts, days, kWh totals by zone and tariff compatibility.",
       "invalid_changes": "Use increasing dates within the period and supported keys and values. Do not mix energy rate changes with subperiods.",
       "invalid_segment": "Check remaining days and kWh. The last interval must account for all remaining usage.",
-      "invalid_dual": "Check meters, openings and YKO rates. Reduced kWh cannot exceed total import."
+      "invalid_dual": "Check meters, openings and YKO rates. Reduced kWh cannot exceed total import.",
+      "cycle_conflict": "Use manual without monthly prices for submeters or a fixed reduced quantity. Monthly prices require final rates with discount set to 0.",
+      "cycle_start": "Start within the current month and cycle. Enter the matching opening reading.",
+      "use_monthly": "Use monthly to change rates for a scheduled plan."
+    }
+  },
+  "services": {
+    "export_history": {
+      "name": "Export history",
+      "description": "Return local bill summaries as CSV text.",
+      "fields": {
+        "config_entry": {
+          "name": "Supply",
+          "description": "Choose a loaded EnergyCost supply."
+        }
+      }
     }
   }
 }
