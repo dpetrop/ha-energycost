@@ -6,18 +6,25 @@
 
 [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-- Document version: 5
+- Document version: 6
 - Last modified: 2026-12-29
 
 Estimate the cost of electricity in Greece from a cumulative import meter. Choose a billing period, see each charge, set a monthly budget and compare the estimate with a supplier bill. One configuration entry represents one supply.
 
-**Development preview.** Minimum supported Home Assistant version 2026.3.0. Clean setup tested on 2026.3.0 and 2026.12.3 with synthetic meters. No HACS default listing or public release yet. This independent project has no affiliation with the regulator or any supplier. Rates come from your own settings or a local CSV. No price service or cloud account is required by EnergyCost.
+Minimum supported Home Assistant version 2026.3.0. Clean setup tested on 2026.3.0 and 2026.12.3 with synthetic meters. Add the repository by URL until it is in the default catalog. This independent project has no affiliation with the regulator or any supplier. Rates come from your own settings or a local CSV. No price service or cloud account is required by EnergyCost.
 
 ![English EnergyCost cards showing monthly usage, budget, bill, prices and solar balance](docs/images/dashboard-en.png)
 
 *Real cards rendered with synthetic example states. The panels illustrate independent features. All amounts are illustrative.*
 
-## Install from a local copy
+## Install via Marketplace or HACS
+
+Use `https://github.com/dpetrop/ha-energycost`. Choose one installation method.
+
+- **Marketplace → Browse → Add from link** (Home Assistant 2026.12.3). Read the community warning and use **Connect GitHub** if prompted. Paste the URL, choose **Integration** if asked and select **Install**. Continue at step 2 below.
+- For a separate HACS installation, open **HACS → ⋮ → Custom repositories**. Paste the URL, choose **Integration → Add**, then open EnergyCost and select **Download**. Continue at step 2. [HACS instructions](https://www.hacs.xyz/docs/faq/custom_repositories/)
+
+## Manual installation and first setup
 
 1. Copy the entire [energycost directory](custom_components/energycost) to `/config/custom_components/energycost`. Check that `manifest.json` is directly inside it. Keep your local configuration outside that directory.
 2. Restart Home Assistant. Open **Settings → Devices & services → Add integration → EnergyCost**.
@@ -25,7 +32,7 @@ Estimate the cost of electricity in Greece from a cumulative import meter. Choos
 4. Open **Configure → Plan source → Manual / Current**. Choose the period and scope. Under **Supply**, enter the optional provider and plan name, then complete the charges. No CSV is needed. The initial entry alone exposes only a basic rate.
 5. Check **Developer tools → States** for the sensor ending in `_total`. Use the part between `sensor.` and `_total` as the card prefix.
 
-Once a public repository and release are available, HACS users will be able to add its GitHub URL under **HACS → Custom repositories**, choose **Integration**, download EnergyCost and restart before step 2. That installation path has not yet been verified.
+
 
 ## Check the first result
 

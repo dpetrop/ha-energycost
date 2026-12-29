@@ -1,6 +1,6 @@
 # EnergyCost · Οδηγός με εικόνες
 
-- Document version: 2
+- Document version: 3
 - Last modified: 2026-12-29
 
 [English](wizard.md) · [Αναλυτικές ρυθμίσεις](guide.el.md) · [Παράδειγμα HA Green](green.el.md)
@@ -90,6 +90,8 @@
 [![Δωρεάν ώρες χωρίς φωτοβολταϊκά](images/wizard/el/windows.png)](images/wizard/el/windows.png)
 
 ### Φωτοβολταϊκά
+
+Στα παραδείγματα live οι αρχικές ενδείξεις είναι 420 kWh εξαγωγής και 900 kWh παραγωγής. Στο net metering η προηγούμενη πίστωση είναι 35 kWh και στο net billing η τιμή είναι 0,06 €/kWh.
 
 Για **live → pv** διάλεξε ξεχωριστούς αισθητήρες παραγωγής και εξαγωγής. Δώσε τις αρχικές ενδείξεις τους σε kWh. Παρακολουθείς παραγωγή και ιδιοκατανάλωση.
 

@@ -1,6 +1,6 @@
 # EnergyCost · Visual setup guide
 
-- Document version: 2
+- Document version: 3
 - Last modified: 2026-12-29
 
 [Ελληνικά](wizard.el.md) · [Detailed settings](guide.md) · [HA Green example](green.md)
@@ -90,6 +90,8 @@ Choose **Solar setup → none** and enable **Use time windows**. Here 12 of 100 
 [![Free hours without solar](images/wizard/en/windows.png)](images/wizard/en/windows.png)
 
 ### Solar generation
+
+The live examples use opening readings of 420 kWh exported and 900 kWh generated. Net metering shows a 35 kWh prior credit and net billing uses €0.06/kWh.
 
 For **live → pv** select distinct generation and export sensors. Enter their opening readings in kWh. This mode tracks production and self-use.
 

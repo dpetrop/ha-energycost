@@ -1,6 +1,6 @@
 # Security policy
 
-- Document version: 1
+- Document version: 2
 - Last modified: 2026-12-29
 
 ## Reporting
@@ -11,7 +11,7 @@ Include the affected version, a minimal reproduction with synthetic data, the ex
 
 ## Scope
 
-Reports are welcome for the current development branch and the latest stable release when available. The project is currently in development.
+Reports are welcome for the current development branch and the latest stable release when available.
 
 EnergyCost stores configuration and readings in Home Assistant. Treat Recorder data, local tariff files, backups and dashboard screenshots as private. Use Home Assistant access controls to limit access. Enter only the provider and tariff name in optional labels. Do not put account or supply numbers in them.
 
