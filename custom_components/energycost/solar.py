@@ -21,6 +21,8 @@ def minute(text):
 @lru_cache(maxsize=32)
 def windows(spec):
     """Date-specific intervals override recurring ones. End is exclusive."""
+    if len(spec) > 16384:
+        raise ValueError("Window list too long")
     rules = []
     for line in spec.splitlines():
         if not line.strip():

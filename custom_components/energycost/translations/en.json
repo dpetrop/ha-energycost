@@ -39,7 +39,7 @@
       },
       "prices": {
         "title": "Supply",
-        "description": "Provider and plan name are optional. Enter rates in €/kWh and dates as YYYY-MM-DD. Use 0 only for a zero charge. Reduced YKO requires a closed period.",
+        "description": "Provider and plan name are optional. Enter rates in €/kWh and dates as YYYY-MM-DD. Use 0 only for a zero charge.",
         "data": {
           "provider": "Provider",
           "plan": "Plan name",
@@ -140,11 +140,13 @@
           "cycle_end": "Expected billing end",
           "forecast": "Forecast method",
           "submeters": "Submeters, one per line",
-          "allocation": "Cost allocation"
+          "allocation": "Cost allocation",
+          "zone": "Automatic reduced zone"
         },
         "data_description": {
           "opening": "Cumulative reading at the start of the period, in the sensor's unit. Use the reading at that time, even if it differs from today's value.",
-          "submeters": "sensor.child;main;kWh"
+          "submeters": "sensor.child;main;kWh",
+          "zone": "off for standard pricing, deddie for the Greek seasonal schedule, meter for a separate cumulative reduced register."
         }
       },
       "closed": {
@@ -178,6 +180,19 @@
           "normal": "Normal kWh",
           "rate": "Final rate €/kWh"
         }
+      },
+      "dual": {
+        "title": "Dual-zone tracking",
+        "description": "For the DEDDIE schedule enter reduced kWh so far, or 0 when starting now. Leave blank on edits to continue tracking. For a register enter its opening reading in kWh.",
+        "data": {
+          "zone_prior": "Reduced kWh so far",
+          "zone_meter": "Reduced energy meter",
+          "zone_opening": "Reduced opening in kWh",
+          "band_round": "YKO band limits",
+          "low_yko1": "Reduced YKO 1 €/kWh",
+          "low_yko2": "Reduced YKO 2 €/kWh",
+          "low_yko3": "Reduced YKO 3 €/kWh"
+        }
       }
     },
     "error": {
@@ -187,7 +202,8 @@
       "invalid_special": "Check meters, period kWh, windows and discounts. Time windows do not support net metering or tiers.",
       "invalid_statement": "Check amounts, days, kWh totals by zone and tariff compatibility.",
       "invalid_changes": "Use increasing dates within the period and supported keys and values. Do not mix energy rate changes with subperiods.",
-      "invalid_segment": "Check remaining days and kWh. The last interval must account for all remaining usage."
+      "invalid_segment": "Check remaining days and kWh. The last interval must account for all remaining usage.",
+      "invalid_dual": "Check meters, openings and YKO rates. Reduced kWh cannot exceed total import."
     }
   }
 }

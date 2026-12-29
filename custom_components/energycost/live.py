@@ -5,6 +5,7 @@ from decimal import Decimal as D
 
 from .billing import bill, money, number
 from .settlement import active, settle
+from .dual import reduced_usage, predict_low
 from .tracking import allocate, observe, periods, project
 
 
@@ -15,11 +16,13 @@ def reading(state):
     return value / 1000 if state.attributes["unit_of_measurement"] == "Wh" else value
 
 
-def estimate(p, start, end, used):
+def estimate(p, start, end, used, low=None):
+    if p.get("zone") and low is None:
+        return None
     if active(p) or used is None or number(p.get("low_kwh", "0")):
         return None
     try:
-        return bill(p, start, end, used)["total"]
+        return bill(p, start, end, used, low or 0)["total"]
     except ValueError:
         return None
 
@@ -38,7 +41,9 @@ def update(hass, entry, now, nodes, values):
     state = hass.states.get(root)
     try:
         current = reading(state)
-        if state.attributes["unit_of_measurement"] != baseline[2]:
+        if (state.attributes["unit_of_measurement"] != baseline[2]
+                or state.attributes.get("device_class") != "energy"
+                or state.attributes.get("state_class") not in ("total", "total_increasing")):
             raise ValueError("Meter unit changed")
     except ValueError:
         log["gap"] = True
@@ -51,7 +56,21 @@ def update(hass, entry, now, nodes, values):
         log["reset"] = today.isoformat()
         raise ValueError("Reading below opening")
     usage_total = current - opening
-    values.update(settle(p, usage_total, today, now, data, lambda key: reading(hass.states.get(key))))
+    low = None
+    pricing = p
+    if p.get("zone"):
+        register = None
+        if p["zone"] == "meter":
+            source = hass.states.get(p["zone_meter"])
+            register = reading(source)
+            if (source.attributes["unit_of_measurement"] != p["zone_unit"]
+                    or source.attributes.get("device_class") != "energy"
+                    or source.attributes.get("state_class") not in ("total_increasing", "total")):
+                raise ValueError("Reduced meter changed")
+        low = reduced_usage(p, data, now, usage_total, register)
+        values.update(reduced_kwh=low, normal_kwh=usage_total-low)
+        pricing = dict(p, low_kwh=format(low, "f"))
+    values.update(settle(pricing, usage_total, today, now, data, lambda key: reading(hass.states.get(key))))
     values["consumption"] = usage_total
     starts = dict(log["starts"])
     starts[start.isoformat()] = str(opening)
@@ -78,7 +97,8 @@ def update(hass, entry, now, nodes, values):
             values["month_cost"] = values["total"] if day == start else estimate(p, day, today, usage)
             future = project(now, day, month_end, usage, starts, mode)
             values["forecast_month_energy"] = future
-            values["forecast_month_cost"] = estimate(p, day, month_end, future)
+            values["forecast_month_cost"] = estimate(p, day, month_end, future,
+                predict_low(usage, low, future) if low is not None and day == start else None)
     # Previous month and completed days only when both boundaries exist.
     month = today.replace(day=1)
     previous = (month-timedelta(days=1)).replace(day=1)
@@ -113,7 +133,8 @@ def update(hass, entry, now, nodes, values):
         end = date.fromisoformat(p["cycle_end"])
         if today <= end:
             predicted = project(now, start, end, current-opening, starts, mode)
-            values["forecast_bill"] = estimate(p, start, end, predicted)
+            values["forecast_bill"] = estimate(p, start, end, predicted,
+                predict_low(usage_total, low, predicted) if low is not None else None)
     if not nodes:
         return None
     usage = {root: values.get("site_consumption", current-opening)}

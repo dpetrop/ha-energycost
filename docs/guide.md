@@ -1,6 +1,6 @@
 # Configure EnergyCost
 
-- Document version: 6
+- Document version: 7
 - Last modified: 2026-12-29
 
 [Installation](../README.md) · [Ελληνικά](guide.el.md)
@@ -20,7 +20,7 @@ Open **Settings → Devices & services → EnergyCost → Configure**. Dates are
 ### Choose a workflow
 
 1. Under **Billing mode**, choose **live** for tracking or **closed** to check a bill.
-2. Without solar, choose **Solar setup → none**. Enable **Use time windows** for special hours such as free electricity. For a simple dual-zone bill, leave windows off and enter reduced kWh under **Supply**.
+2. Without solar, choose **Solar setup → none**. Enable **Use time windows** for special hours such as free electricity. For a closed dual-zone bill, leave windows off and enter reduced kWh under **Supply**.
 3. With a kWh meter and **closed**, enter 1000 for **Opening meter reading** and 1300 for **Closing meter reading** to represent 300 kWh. A Wh meter would read 1000000 and 1300000 instead. In **live**, the sensor supplies the current reading.
 4. **Actual period cost €** is optional. Compare only supplier charges under **supply**. For **full**, use period costs before previous balances, advances or deposits. For a final comparison enable **Reconcile statement (closed period)** and enter **Actual payable ±€**.
 5. If rates changed and you know each interval’s consumption, enable **Guide me through subperiods**. Use **flat** with zero extra discount. In **Add a subperiod**, enter days, usage and the final rate per zone. For 30 days and 300 normal kWh, try 15 days with 120 kWh at €0.10/kWh and 15 with 180 at €0.14/kWh. Energy costs €37.20. Use **rebuild** at review to start over. Saving replaces previous subperiods.
@@ -36,6 +36,16 @@ Open **Settings → Devices & services → EnergyCost → Configure**. Dates are
 
 **Worked example.** For a synthetic Shelly-style `sensor.grid_import` in Wh, readings of 1000000 and 1300000 yield 300 kWh. A rate of 0.12 with a 0.02 discount means 0.10 per normal kWh. Do not apply a discount twice.
 
+### Automatic dual-zone tracking from 1.1.0
+
+In **Configure** select **live**, **full**, **Solar setup → none** and disable **Use time windows**. The main meter must include both zones. Under **Live tracking → Automatic reduced zone**, select one method.
+
+- **meter** uses a separate cumulative reduced-only register. Select it in **Dual-zone tracking** and enter its opening in kWh even for a Wh sensor. Keep it out of the submeter list. Reduced usage is the change from that opening.
+- **deddie** estimates the split from main meter changes. Verify your [DEDDIE schedule](https://apps.deddie.gr/ccrWebapp/dizoniko.html) first. Athens time, November–March 02:00–05:00 and 12:00–15:00, April–October 02:00–04:00 and 11:00–15:00. Enter **Reduced kWh so far**, or 0 at the start. Leave blank on same-period edits to keep tracking. No backfill. Short intervals crossing a boundary are split by time. Re-enter measured reduced kWh if a gap between changes exceeds 15 minutes across a boundary or exceeds 24 hours. Start a new period after a meter reset.
+- **off** keeps single-zone tracking or manual reduced usage for **supply**.
+
+Enter **Reduced rate** and the tier rule under **Supply**. Thresholds apply to normal usage. Both **regulated** and **full** require the three reduced YKO rates and a band rounding rule. The `normal_kwh` and `reduced_kwh` sensors sum to consumption. **full** estimates period charges before advances, deposits and balances. Projections use the observed zone mix. For monthly tariffs set a new start, opening readings and prices each month. **Expected billing end** only sets the forecast horizon.
+
 ## Manual plans and CSV
 
 ### Without a file
@@ -47,7 +57,7 @@ Select **Configure → Plan source → Manual / Current**. Choose the scope, ent
 Copy [energycost.csv](../examples/energycost.csv) to `/config/energycost.csv`. Keep the header and column order, use UTF-8, semicolons and a decimal point or comma without thousands separators. Keep all columns. Numeric cells may be blank in the catalog. Complete missing fields for your selected scope in the forms. Edits are saved to the supply and never written back to the file. Zero is a real price. Do not enter it for unknown charges. Each row has a unique lowercase `id` with digits, underscores or hyphens allowed. Reserve `manual`. Reopen **Configure**, select the row and save to apply changes. Editing the file alone leaves active contracts unchanged.
 
 - `provider` and `plan` are labels. Optional `valid_from` and `valid_until` bound a single contract. Split periods crossing a contract change at an actual reading.
-- `rate`, `discount`, `upper_rate` and `reduced_rate` are €/kWh. With `flat` all normal usage has one rate. Above `threshold` kWh, `progressive` charges the higher band only on excess and `threshold` applies the second rate to all normal units. The limit covers the selected period. Reduced kWh must be included in total import. Live reduced-zone billing supports supply only.
+- `rate`, `discount`, `upper_rate` and `reduced_rate` are €/kWh. With `flat` all normal usage has one rate. Above `threshold` kWh, `progressive` charges the higher band only on excess and `threshold` applies the second rate to all normal units. The limit covers the selected period. Reduced kWh must be included in total import. Select automatic tracking for live dual-zone regulated or full costs.
 - `fixed` and `service` are prorated over 30 days. `free_until` waives service through that date. If `discount_until` falls inside the period, supply the eligible normal kWh separately.
 - `kva` is contracted power. `capacity` is €/kVA per 365 days. `transmission`, `network`, `yko1`–`yko3`, `etmear` and `excise` are €/kWh. The reference model scales YKO limits of 1600 and 2000 kWh over 120 days.
 - Enter percentages as 6 for 6%. The model excludes ETMEAR from the special fee base and by default truncates VAT to cents on supply, regulated charges and excise. Enter annual amounts for `municipal`, `city`, `tap` and `ert` in €/365 days. A bill amount for N days converts to an annual estimate by multiplying by 365/N. Verify every coefficient against your own contract.

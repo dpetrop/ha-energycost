@@ -1,4 +1,4 @@
-// EnergyCost 1.0.0 · self-contained Lovelace cards
+// EnergyCost 1.1.0 · self-contained Lovelace cards
 const names = {
   summary: ["Monthly energy", "Ενέργεια μήνα"],
   bill: ["Bill breakdown", "Ανάλυση λογαριασμού"],
@@ -49,7 +49,7 @@ const groups = [
     ["discount","Discount","Έκπτωση"],["service","Service","Υπηρεσία"],["free_service","Waiver","Απαλλαγή"]]],
   ["regulated","Regulated","Ρυθμιζόμενες","blue",[
     ["transmission","Transmission","ΑΔΜΗΕ"],["network","Distribution","ΔΕΔΔΗΕ"],["capacity","Capacity","Ισχύς"],
-    ...[1,2,3].map(i=>["yko"+i,"YKO "+i,"ΥΚΩ "+i]),["etmear","ETMEAR","ΕΤΜΕΑΡ"]]],
+    ...[1,2,3].map(i=>["yko"+i,"YKO "+i,"ΥΚΩ "+i]),...[1,2,3].map(i=>["low_yko"+i,"Reduced YKO "+i,"Μειωμένη ΥΚΩ "+i]),["etmear","ETMEAR","ΕΤΜΕΑΡ"]]],
   ["other","Taxes & fees","Φόροι και τέλη","purple",[
     ["excise","Excise","ΕΦΚ"],["fee","Special fee","Ειδικό τέλος"],["municipal","Municipal fees","Δημοτικά τέλη"],
     ["city","City tax","Δημοτικός φόρος"],["tap","Property tax","ΤΑΠ"],["ert","ERT","ΕΡΤ"],["vat","VAT","ΦΠΑ"]]]

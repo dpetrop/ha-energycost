@@ -7,13 +7,15 @@ import re
 def tree(root, spec):
     """Each row is a sensor, its parent (or main), and opening kWh."""
     nodes = {}
+    if len(spec) > 32768:
+        raise ValueError("Submeter list too long")
     for line in spec.splitlines():
         if not line.strip():
             continue
         key, parent, opening = (v.strip() for v in line.split(";"))
         if not re.fullmatch(r"sensor\.[a-z0-9_]+", key) or key == root or key in nodes:
             raise ValueError("Invalid or duplicate meter")
-        if not re.fullmatch(r"[0-9]+([.,][0-9]+)?", opening):
+        if not re.fullmatch(r"[0-9]{1,14}([.,][0-9]{1,10})?", opening):
             raise ValueError("Invalid opening")
         nodes[key] = (root if parent == "main" else parent, D(opening.replace(",", ".")))
     for key in nodes:

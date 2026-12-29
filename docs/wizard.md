@@ -1,6 +1,6 @@
 # EnergyCost · Visual setup guide
 
-- Document version: 3
+- Document version: 4
 - Last modified: 2026-12-29
 
 [Ελληνικά](wizard.el.md) · [Detailed settings](guide.md) · [HA Green example](green.md)
@@ -76,6 +76,18 @@ Energy €31.80 + fixed €3 + YKO €0.60 = **€35.40**. After movements the p
 Select **live** at the start. Enter the initial date and cumulative reading. The sensor supplies the current reading. The expected end date and submeters are optional. Continue with the same supply and charge screens.
 
 [![Ongoing monitoring](images/wizard/en/live.png)](images/wizard/en/live.png)
+
+### Live dual-zone billing from 1.1.0
+
+Choose **live → full**, **none** and leave **Use time windows** off. Under **Automatic reduced zone**, select **deddie** for the seasonal schedule or **meter** for a separate register. Complete **Supply**, **Regulated charges** and **Taxes and other charges**, then finish with one of these forms. All examples are synthetic.
+
+**deddie** with 60 reduced kWh so far. Enter 0 at the start. Leave blank when editing prices within the same period.
+
+![Schedule estimate](images/wizard/en/dual.png)
+
+**meter** with a 100 kWh opening on the reduced register. A current reading of 160 kWh gives 60 reduced kWh.
+
+![Reduced register](images/wizard/en/register.png)
 
 ### Enter intervals as text
 

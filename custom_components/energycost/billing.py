@@ -13,7 +13,9 @@ LEVELS = ("supply", "regulated", "full")
 
 
 def number(value):
-    text = str(value).strip().replace(",", ".")
+    if isinstance(value, D) and (not value.is_finite() or value.adjusted() > 13 or value.as_tuple().exponent < -10):
+        raise ValueError("Invalid decimal precision")
+    text = (format(value, "f") if isinstance(value, D) else str(value)).strip().replace(",", ".")
     if not re.fullmatch(r"[0-9]{1,14}(?:\.[0-9]{1,10})?", text):
         raise ValueError("Invalid nonnegative decimal")
     return D(text)
@@ -242,7 +244,7 @@ def bill(p, start, end, total, reduced=0, *, supplied=None, yko=None, timed=None
         "yko3": money(third*v["yko3"]),
         "etmear": money(k*weighted["etmear"]/n),
     }
-    if low:
+    if low or p.get("zone"):
         for key, quantity in zip(LOW_GRID, bands(low, n, rounded)):
             grid[key] = money(quantity * number(p[key]))
     if p.get("grid_round") == "combined":

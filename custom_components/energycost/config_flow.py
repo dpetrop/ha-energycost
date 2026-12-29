@@ -24,7 +24,7 @@ class EnergyCostFlow(config_entries.ConfigFlow, domain="energycost"):
             meter = user_input["meter"]
             state = self.hass.states.get(meter)
             try:
-                number(format(Decimal(str(user_input["rate"])), "f"))
+                number(Decimal(str(user_input["rate"])))
             except ValueError:
                 errors["rate"] = "invalid_rate"
             if (not errors and state and state.attributes.get("device_class") == "energy"
@@ -51,7 +51,9 @@ def form(fields, data, choices=None):
     spec = {}
     for key in fields:
         validator = vol.In(choices[key]) if choices and key in choices else str
-        if key in ("reconcile", "timed", "guided"):
+        if key == "zone":
+            spec[vol.Optional(key, default=data.get(key) or "off")] = validator
+        elif key in ("reconcile", "timed", "guided"):
             spec[vol.Optional(key, default=data.get(key, False))] = bool
         elif key in ("start", "end"):
             spec[vol.Required(key, **({"default": data[key]} if data.get(key) else {}))] = DateSelector()
@@ -128,6 +130,8 @@ class BillingOptions(config_entries.OptionsFlow):
                    else ["cycle_end", "forecast", "submeters", "allocation"])
         if self.data["advanced"] == "advanced" and "guided" in fields:
             fields.remove("guided")
+        if step == "live" and self.data["advanced"] == "standard":
+            fields.append("zone")
         errors = {}
         if user_input is not None:
             try:
@@ -167,8 +171,13 @@ class BillingOptions(config_entries.OptionsFlow):
                     self.data.pop("windows", None)
                     for key in (*STATEMENT, *LOW_GRID, "low_kwh", "discount_kwh"):
                         self.data.pop(key, None)
+                for name in list(self.data):
+                    if name == "zone" or name.startswith("zone_"):
+                        del self.data[name]
                 self.data.update(unit=unit, end="", closing="", actual="", cycle_end="", submeters="")
                 self.data.update(user_input)
+                if self.data.get("zone") == "off":
+                    self.data.pop("zone")
                 self.guided = closed and user_input.get("guided", False)
                 self.data.pop("guided", None)
                 self.data["reconcile"] = closed and (self.guided or user_input.get("reconcile", False))
@@ -185,6 +194,7 @@ class BillingOptions(config_entries.OptionsFlow):
         return self.async_show_form(step_id=step, errors=errors,
             description_placeholders={"unit": self.unit or "Wh/kWh"},
             data_schema=form(fields, {**self.data, **(user_input or {})}, {
+                "zone": ["off", "deddie", "meter"],
                 "forecast": ["average", "rolling", "weighted"],
                 "allocation": ["variable", "supply", "full"]}))
 
@@ -195,7 +205,7 @@ class BillingOptions(config_entries.OptionsFlow):
 
     async def async_step_prices(self, user_input=None):
         fields = ["provider", "plan", "mode", *PRICES, *DATES, "discount_kwh"]
-        if self.data["advanced"] == "advanced":
+        if self.data["advanced"] == "advanced" or self.data.get("zone"):
             self.data["low_kwh"] = "0"
         elif self.data["level"] == "supply" or self.data.get("end"):
             fields.append("low_kwh")
@@ -351,12 +361,82 @@ class BillingOptions(config_entries.OptionsFlow):
 
     def _finish(self, candidate):
         self.data = candidate
+        if candidate.get("zone"):
+            return self._dual(None)
         if self.guided:
             self.parts = []
             return self._segment(None)
         if candidate.get("reconcile") or (candidate["level"] != "supply" and number(candidate.get("low_kwh") or 0)):
             return self._statement(None)
         return self._save({k: v for k, v in candidate.items() if k not in (*STATEMENT, *LOW_GRID)})
+
+    async def async_step_dual(self, user_input=None):
+        return self._dual(user_input)
+
+    def _dual(self, values):
+        entry = self.config_entry
+        p = self.data
+        old = entry.options
+        meter = p["zone"] == "meter"
+        same = all(p.get(k) == old.get(k) for k in ("zone", "start", "opening", "unit"))
+        spec = {}
+        if meter:
+            hint = {"suggested_value": old["zone_meter"]} if old.get("zone_meter") else {}
+            spec[vol.Required("zone_meter", description=hint)] = EntitySelector(
+                EntitySelectorConfig(filter={"domain": "sensor", "device_class": "energy"}))
+        seed = "zone_opening" if meter else "zone_prior"
+        if same and not meter:
+            spec[vol.Optional(seed)] = str
+        else:
+            hint = {"suggested_value": old["zone_seed"]} if same else {}
+            spec[vol.Required(seed, description=hint)] = str
+        if p["level"] != "supply":
+            for k in LOW_GRID:
+                spec[vol.Required(k, description={"suggested_value": old.get(k, "")})] = str
+            spec[vol.Required("band_round", default=old.get("band_round", "whole"))] = vol.In(["whole", "fractional"])
+        errors = {}
+        if values is not None:
+            try:
+                main = self.hass.states.get(entry.data["meter"])
+                if not main or main.attributes.get("unit_of_measurement") != p["unit"]:
+                    raise ValueError
+                used = (number(main.state) - number(p["opening"])) / (1000 if p["unit"] == "Wh" else 1)
+                if used < 0:
+                    raise ValueError
+                out = {k: v for k, v in p.items() if k not in (*STATEMENT, *LOW_GRID)}
+                if p["level"] != "supply":
+                    for k in LOW_GRID:
+                        number(values[k])
+                        out[k] = values[k]
+                    out["band_round"] = values["band_round"]
+                keep = same and not meter and not values.get(seed)
+                if keep and entry.runtime_data["data"].get("dual", {}).get("gap"):
+                    raise ValueError
+                if keep:
+                    for k in ("zone_epoch", "zone_total", "zone_seed"):
+                        out[k] = old[k]
+                else:
+                    prior = number(values[seed])
+                    if meter:
+                        key = values["zone_meter"]
+                        sensor = self.hass.states.get(key)
+                        if (not sensor or key == entry.data["meter"] or key in tree(entry.data["meter"], p["submeters"])
+                                or sensor.attributes.get("device_class") != "energy"
+                                or sensor.attributes.get("state_class") not in ("total_increasing", "total")
+                                or sensor.attributes.get("unit_of_measurement") not in ("Wh", "kWh")):
+                            raise ValueError
+                        unit = sensor.attributes["unit_of_measurement"]
+                        if not 0 <= number(sensor.state) / (1000 if unit == "Wh" else 1) - prior <= used:
+                            raise ValueError
+                        out.update(zone_meter=key, zone_unit=unit)
+                    elif prior > used:
+                        raise ValueError
+                    out.update(zone_seed=format(prior, "f"), zone_total=str(used),
+                               zone_epoch=dt_util.utcnow().timestamp())
+                return self._save(out)
+            except ValueError:
+                errors["base"] = "invalid_dual"
+        return self.async_show_form(step_id="dual", data_schema=vol.Schema(spec), errors=errors)
 
     async def async_step_segment(self, user_input=None):
         return self._segment(user_input)

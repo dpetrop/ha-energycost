@@ -6,12 +6,14 @@
 
 [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-- Document version: 7
+- Document version: 8
 - Last modified: 2026-12-29
 
 Estimate the cost of electricity in Greece from a cumulative import meter. Choose a billing period, see each charge, set a monthly budget and compare the estimate with a supplier bill. One configuration entry represents one supply.
 
 Minimum supported Home Assistant version 2026.3.0. Clean setup tested on 2026.3.0 and 2026.12.3 with synthetic meters. Add the repository by URL until it is in the default catalog. This independent project has no affiliation with the regulator or any supplier. Rates come from your own settings or a local CSV. No price service or cloud account is required by EnergyCost.
+
+**Starting with 1.1.0**, choose **live → full** for automatic dual-zone billing. See the [illustrated guide](docs/wizard.md) for the Greek schedule and separate register options.
 
 ![English EnergyCost cards showing monthly usage, budget, bill, prices and solar balance](docs/images/dashboard-en.png)
 

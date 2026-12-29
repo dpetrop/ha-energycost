@@ -1,7 +1,11 @@
 # EnergyCost changelog
 
-- Document version: 2
+- Document version: 4
 - Last modified: 2026-12-29
+
+## 1.1.0 · 2026-12-29
+
+- Track reduced import using a separate register or the Greek seasonal schedule. Live estimates now support separate YKO bands, full costs and forecasts using the measured zone split.
 
 ## 1.0.0 · First public release
 

@@ -36,6 +36,12 @@ async def async_setup_entry(hass, entry, async_add_entities):
     nodes = tree(meter, p.get("submeters", "")) if live else {}
     metrics = {"consumption": Metric(entry, "consumption", "kWh"),
                "total": Metric(entry, "total", "EUR")}
+    if live and p.get("zone"):
+        for key in ("normal_kwh", "reduced_kwh"):
+            metrics[key] = Metric(entry, key, "kWh")
+        if p["level"] != "supply":
+            for key in LOW_GRID:
+                metrics[key] = Metric(entry, key, "EUR")
     if not live:
         metrics["energy_cost"] = Metric(entry, "energy_cost", "EUR")
         if p.get("reconcile"):
@@ -107,10 +113,15 @@ async def async_setup_entry(hass, entry, async_add_entities):
         except ValueError as err:
             values.clear()
             reason = str(err)
+            if live and p.get("zone"):
+                runtime["quality"] = ("check_reduced_readings"
+                                      if runtime["data"].get("dual", {}).get("gap")
+                                      else "unavailable_data")
         if live:
             if not values:
                 runtime["data"].setdefault("log", {})["gap"] = True
             values["data_quality"] = ("reset" if runtime["data"].get("log", {}).get("reset")
+                                      else runtime["quality"] if reason and p.get("zone")
                                       else "unavailable_data" if reason
                                       else "submeter_issue" if allocation_issue
                                       else runtime.get("quality"))
@@ -136,6 +147,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
                 if flag.hass and flag.entity_id:
                     flag.async_write_ha_state()
         metrics["total"]._attr_extra_state_attributes = {
+            "reduced_source": p.get("zone"),
             "allocation_issue": allocation_issue, "contract_end": p.get("valid_until") or None,
             "period_start": p["start"], "level": p["level"], "issue": reason,
             "period_end": p.get("end") or dt_util.now().date().isoformat(),
@@ -148,7 +160,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
     runtime["refresh"] = refresh
     refresh()
     async_add_entities([rate, *metrics.values()])
-    entry.async_on_unload(async_track_state_change_event(hass, [meter, *nodes, *pv_meters], refresh))
+    entry.async_on_unload(async_track_state_change_event(hass, [meter, *nodes, *pv_meters, *([p["zone_meter"]] if p.get("zone") == "meter" else [])], refresh))
     entry.async_on_unload(async_track_time_change(hass, refresh, hour=0, minute=0, second=0))
     if live:
         entry.async_on_unload(async_track_time_interval(hass, refresh, timedelta(minutes=1 if p.get("windows") else 5)))
@@ -165,6 +177,10 @@ class Metric(SensorEntity):
 
     @callback
     def set_value(self, value):
+        attributes = getattr(self, "_attr_extra_state_attributes", None)
+        if (hasattr(self, "_last_value") and self._last_value == (value, attributes)):
+            return
+        self._last_value = (value, attributes)
         self._attr_available = value is not None
         self._attr_native_value = value
         if self.hass and self.entity_id:
