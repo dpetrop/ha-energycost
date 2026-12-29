@@ -19,9 +19,30 @@ def number(value):
     return D(text)
 
 
-def validate(p):
+def charge_values(p, level):
+    """Only unused charge groups can be incomplete at calculation time."""
+    values = dict(p)
+    unused = GRID + OTHER if level == "supply" else OTHER if level == "regulated" else []
+    for key in unused:
+        if not values.get(key):
+            values[key] = "0"
+    return values
+
+
+def plan_labels(data):
+    """Preserve free-form labels from entries created before separate provider input."""
+    provider = data.get("provider", "").strip()
+    plan = data.get("plan", "").strip()
+    legacy = data.get("contract_name", "").strip()
+    if legacy and legacy != f"{provider} {plan}".strip():
+        return "", legacy
+    return provider, plan
+
+
+def validate(p, *, draft=False):
     for key in PRICES + GRID + OTHER:
-        number(p[key])
+        if not draft or p[key]:
+            number(p[key])
     for key in DATES:
         if p.get(key):
             if date.fromisoformat(p[key]).isoformat() != p[key]:
@@ -30,13 +51,15 @@ def validate(p):
         raise ValueError("Invalid validity")
     if p["mode"] not in ("flat", "progressive", "threshold"):
         raise ValueError("Unknown tier rule")
-    rates = [number(p["rate"])]
+    rate_keys = ["rate"]
     if p["mode"] != "flat":
-        if not number(p["threshold"]):
+        if p["threshold"] and not number(p["threshold"]):
             raise ValueError("Missing threshold")
-        rates.append(number(p["upper_rate"]))
-    if number(p["discount"]) > min(rates) or max(number(p[k]) for k in ("fee_pct", "vat_pct")) > 100:
-        raise ValueError("Invalid discount or percentage")
+        rate_keys.append("upper_rate")
+    if p["discount"] and any(p[k] and number(p["discount"]) > number(p[k]) for k in rate_keys):
+        raise ValueError("Invalid discount")
+    if any(p[k] and number(p[k]) > 100 for k in ("fee_pct", "vat_pct")):
+        raise ValueError("Invalid percentage")
 
 
 def profiles(path):
@@ -54,7 +77,7 @@ def profiles(path):
             key = p["id"]
             if not re.fullmatch("[a-z0-9_-]+", key) or key in result or key == "manual":
                 raise ValueError("Invalid profile ID")
-            validate(p)
+            validate(p, draft=True)
             result[key] = p
     return result
 
@@ -156,6 +179,7 @@ def rate_days(p, rates, start, end):
 
 def bill(p, start, end, total, reduced=0, *, supplied=None, yko=None, timed=None):
     """Inclusive dates. Total includes the reduced-zone subset."""
+    p = charge_values(p, p["level"])
     validate(p)
     k, low = number(total), number(reduced)
     level = p["level"]

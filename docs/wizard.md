@@ -1,6 +1,6 @@
 # EnergyCost · Visual setup guide
 
-- Document version: 1
+- Document version: 2
 - Last modified: 2026-12-29
 
 [Ελληνικά](wizard.el.md) · [Detailed settings](guide.md) · [HA Green example](green.md)
@@ -17,7 +17,7 @@ Open **Settings → Devices & services → Add integration → EnergyCost**. Cho
 
 ### 2. Choose a workflow
 
-For this example choose **closed**, **Manual / Current**, **full** and **none**. Leave **Use time windows** off. For ongoing monitoring select **live** instead. **supply** stops at supplier charges and **regulated** includes network charges.
+No file is required. If a local catalog exists you can select a row and edit it. For this example choose **closed**, **Manual / Current**, **full** and **none**. Leave **Use time windows** off. For ongoing monitoring select **live** instead. **supply** stops at supplier charges and **regulated** includes network charges.
 
 [![Choose a workflow](images/wizard/en/init.png)](images/wizard/en/init.png)
 
@@ -29,7 +29,7 @@ Use **1–30 November 2026**. Opening 1,000 and closing 1,300 on the same kWh me
 
 ### 4. Enter supply prices
 
-Choose **flat**, €0.12/kWh, a €3 fixed fee, €0.05/kWh reduced rate and 60 reduced kWh already included in the 300. Set the discount and service fee to zero. The guided intervals will replace the energy rates.
+The provider and plan name are optional. Choose **flat**, €0.12/kWh, a €3 fixed fee, €0.05/kWh reduced rate and 60 reduced kWh already included in the 300. Set the discount and service fee to zero. The guided intervals will replace the energy rates.
 
 [![Enter supply prices](images/wizard/en/prices.png)](images/wizard/en/prices.png)
 

@@ -6,7 +6,7 @@ from pathlib import Path
 from homeassistant.core import callback
 from homeassistant.util import dt as dt_util
 from .billing import DATES, GRID, LEVELS, OTHER, PRICES, number, profiles, validate
-from .billing import ChangeError, LOW_GRID, STATEMENT, signed
+from .billing import ChangeError, LOW_GRID, STATEMENT, charge_values, plan_labels, signed
 from .settlement import settle
 from .tracking import tree
 from .solar import windows
@@ -59,8 +59,10 @@ def form(fields, data, choices=None):
             spec[vol.Required(key, description={"suggested_value": data.get(key, "")})] = str
         elif key == "submeters":
             spec[vol.Optional(key, description={"suggested_value": data.get(key, "")})] = TextSelector(TextSelectorConfig(multiline=True))
-        elif key in DATES or key in ("cycle_end", "discount_kwh", "contract_name", "end", "closing", "actual"):
+        elif key in DATES or key in ("cycle_end", "discount_kwh", "provider", "plan", "end", "closing", "actual"):
             spec[vol.Optional(key, description={"suggested_value": data.get(key, "")})] = str
+        elif data.get(key) == "" and key in PRICES + GRID + OTHER:
+            spec[vol.Required(key)] = validator
         else:
             spec[vol.Required(key, default=data.get(key, "0"))] = validator
     return vol.Schema(spec)
@@ -80,6 +82,7 @@ class BillingOptions(config_entries.OptionsFlow):
             self.data.setdefault("forecast", "average")
             self.data.setdefault("allocation", "variable")
             self.history = list(self.data.pop("tariff_history", []))
+            self.data["provider"], self.data["plan"] = plan_labels(self.data)
             self.previous = self._snapshot(self.data) if entry.options else None
             meter = self.hass.states.get(entry.data["meter"])
             self.unit = meter.attributes.get("unit_of_measurement") if meter else None
@@ -170,7 +173,9 @@ class BillingOptions(config_entries.OptionsFlow):
                 self.data.pop("guided", None)
                 self.data["reconcile"] = closed and (self.guided or user_input.get("reconcile", False))
                 if source.startswith("history:"):
-                    self.data.update(self.history[int(source.split(":")[1])])
+                    record = self.history[int(source.split(":")[1])]
+                    self.data.update(record)
+                    self.data["provider"], self.data["plan"] = plan_labels(record)
                     self.data.pop("discount_kwh", None)
                 elif source != "manual":
                     self.data.update(self.rows[source])
@@ -185,11 +190,11 @@ class BillingOptions(config_entries.OptionsFlow):
 
     @staticmethod
     def _snapshot(data):
-        keys = ["contract_name", "mode", *PRICES, *DATES, *GRID, *OTHER]
+        keys = ["provider", "plan", "contract_name", "mode", *PRICES, *DATES, *GRID, *OTHER]
         return {key: data.get(key, "") for key in keys}
 
     async def async_step_prices(self, user_input=None):
-        fields = ["contract_name", "mode", *PRICES, *DATES, "discount_kwh"]
+        fields = ["provider", "plan", "mode", *PRICES, *DATES, "discount_kwh"]
         if self.data["advanced"] == "advanced":
             self.data["low_kwh"] = "0"
         elif self.data["level"] == "supply" or self.data.get("end"):
@@ -213,7 +218,12 @@ class BillingOptions(config_entries.OptionsFlow):
             try:
                 for key in PRICES + GRID + OTHER:
                     candidate.setdefault(key, "0")
-                validate(candidate)
+                if step == "prices":
+                    candidate["contract_name"] = " ".join(
+                        candidate[k].strip() for k in ("provider", "plan") if candidate[k].strip()
+                    )
+                scope = {"prices": "supply", "grid": "regulated", "other": "full"}[step]
+                validate(charge_values(candidate, scope))
                 if (self.guided or candidate["timed"]) and (candidate["mode"] != "flat" or number(candidate["discount"])):
                     raise ValueError
                 for key in ("discount_kwh", "low_kwh"):
@@ -246,7 +256,7 @@ class BillingOptions(config_entries.OptionsFlow):
                     return self._finish(candidate)
                 return self._step(following, GRID if following == "grid" else OTHER, None, None)
         return self.async_show_form(step_id=step, errors=errors,
-            data_schema=form(fields, self.data, {"mode": ["flat", "progressive", "threshold"]}))
+            data_schema=form(fields, {**self.data, **(values or {})}, {"mode": ["flat", "progressive", "threshold"]}))
 
     async def async_step_special(self, user_input=None):
         return self._special(user_input)

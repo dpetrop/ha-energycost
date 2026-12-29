@@ -1,6 +1,6 @@
 # Configure EnergyCost
 
-- Document version: 5
+- Document version: 6
 - Last modified: 2026-12-29
 
 [Installation](../README.md) · [Ελληνικά](guide.el.md)
@@ -27,7 +27,7 @@ Open **Settings → Devices & services → EnergyCost → Configure**. Dates are
 
 | Field | What to enter |
 |---|---|
-| CSV profile or current settings | Manual / Current keeps your saved rates. Select a CSV row to copy it. Numbered entries restore earlier rates. |
+| Plan source | Manual / Current keeps your saved rates. Select a CSV row to copy it. Numbered entries restore earlier rates. |
 | Cost scope | supply for supplier charges, regulated to add network charges, full to include taxes and local fees. |
 | Period start / Opening meter reading | Reading at the start of the first day in the main sensor's unit. Never use zero unless that was the reading. |
 | Period end / Closing meter reading | Shown only for closed periods. For a closed bill enter both, using the same meter unit. |
@@ -38,7 +38,13 @@ Open **Settings → Devices & services → EnergyCost → Configure**. Dates are
 
 ## Manual plans and CSV
 
-Copy [energycost.csv](../examples/energycost.csv) to `/config/energycost.csv`. Keep the header and column order, use UTF-8, semicolons and a decimal point or comma without thousands separators. Every numeric column needs a value. Zero is a real price. Do not enter it for unknown charges. Each row has a unique lowercase `id` with digits, underscores or hyphens allowed. Reserve `manual`. Reopen **Configure**, select the row and save to apply changes. Editing the file alone leaves active contracts unchanged.
+### Without a file
+
+Select **Configure → Plan source → Manual / Current**. Choose the scope, enter readings and complete **Supply**. **Provider** and **Plan name** are optional. For an older contract enter its own terms and optional **Contract end**. Include **Regulated charges** or **Taxes and other charges** as needed. Review any previous settings before saving. To reuse an earlier tariff, select its numbered history entry under **Plan source**.
+
+### Optional offline catalog
+
+Copy [energycost.csv](../examples/energycost.csv) to `/config/energycost.csv`. Keep the header and column order, use UTF-8, semicolons and a decimal point or comma without thousands separators. Keep all columns. Numeric cells may be blank in the catalog. Complete missing fields for your selected scope in the forms. Edits are saved to the supply and never written back to the file. Zero is a real price. Do not enter it for unknown charges. Each row has a unique lowercase `id` with digits, underscores or hyphens allowed. Reserve `manual`. Reopen **Configure**, select the row and save to apply changes. Editing the file alone leaves active contracts unchanged.
 
 - `provider` and `plan` are labels. Optional `valid_from` and `valid_until` bound a single contract. Split periods crossing a contract change at an actual reading.
 - `rate`, `discount`, `upper_rate` and `reduced_rate` are €/kWh. With `flat` all normal usage has one rate. Above `threshold` kWh, `progressive` charges the higher band only on excess and `threshold` applies the second rate to all normal units. The limit covers the selected period. Reduced kWh must be included in total import. Live reduced-zone billing supports supply only.
@@ -78,7 +84,7 @@ Copy [blueprints](../examples/blueprints) to `/config/blueprints/automation/ener
 - Check `issue` on total, sensor units and the opening date if data is unavailable. For reset, confirm the new meter reading and start a fresh period. A missing CSV or invalid header leaves manual entry available.
 - Timed import requires flat pricing with no extra discount, no reduced-zone input and no net metering. Crossing a boundary splits usage by elapsed time. After a gap over 15 minutes with changed usage, re-enter measured totals. Stale source data may remain undetectable.
 - Advanced pricing can show `forecast_needs_profile`. Future euro estimates are withheld when a time or generation profile is missing. Batteries, virtual settlement and market-interval export compensation are outside this model.
-- No automatic tariff updates. All examples are synthetic estimates. Check actual billing days, fees, exemptions, rounding and rates before relying on a comparison.
+- No automatic tariff updates. The wizard uses synthetic values. The Green case study includes real readings. Check actual billing days, fees, exemptions, rounding and rates before relying on a comparison.
 
 ## Reconcile a closed statement
 

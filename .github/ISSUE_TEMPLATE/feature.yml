@@ -1,0 +1,27 @@
+name: Feature request
+description: Propose a new capability or improvement.
+title: "[feature] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English and Greek are welcome. Use synthetic data only. Do not attach real bills, personal screenshots, credentials, full configurations or raw logs.
+        Μόνο υποθετικά δεδομένα. Μη στέλνεις λογαριασμούς ή προσωπικά στοιχεία. Για θέματα ασφαλείας δες το SECURITY.md.
+  - type: textarea
+    id: need
+    attributes:
+      label: "What problem are you trying to solve?"
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "Suggested behavior"
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: "Alternatives considered"
+    validations:
+      required: false

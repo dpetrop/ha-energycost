@@ -26,21 +26,23 @@
         "description": "Choose **live** for ongoing tracking or **closed** to check a bill. **supply** covers supplier charges, **regulated** adds network and regulated charges, and **full** adds taxes and local fees.",
         "data": {
           "period": "Billing mode",
-          "source": "CSV profile or current settings",
+          "source": "Plan source",
           "level": "Cost scope",
           "scheme": "Solar setup",
           "timed": "Use time windows"
         },
         "data_description": {
           "scheme": "Choose none without solar. Use pv to track generation without settlement.",
-          "timed": "For hourly offers or free hours, even without solar. Leave off for a simple reduced-zone kWh total."
+          "timed": "For hourly offers or free hours, even without solar. Leave off for a simple reduced-zone kWh total.",
+          "source": "Use Manual / Current to enter or edit prices on the following screens. A local CSV can optionally prefill them."
         }
       },
       "prices": {
         "title": "Supply",
-        "description": "Rates in €/kWh. Dates YYYY-MM-DD. Regulated dual-zone billing requires a closed period.",
+        "description": "Provider and plan name are optional. Enter rates in €/kWh and dates as YYYY-MM-DD. Use 0 only for a zero charge. Reduced YKO requires a closed period.",
         "data": {
-          "contract_name": "Plan name",
+          "provider": "Provider",
+          "plan": "Plan name",
           "mode": "Tier rule",
           "rate": "Rate",
           "fixed": "Fixed €/month",

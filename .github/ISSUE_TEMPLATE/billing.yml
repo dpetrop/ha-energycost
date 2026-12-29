@@ -1,0 +1,39 @@
+name: Billing discrepancy
+description: Report a difference for one charge using synthetic values.
+title: "[billing] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English and Greek are welcome. Use synthetic data only. Do not attach real bills, personal screenshots, credentials, full configurations or raw logs.
+        Μόνο υποθετικά δεδομένα. Μη στέλνεις λογαριασμούς ή προσωπικά στοιχεία. Για θέματα ασφαλείας δες το SECURITY.md.
+  - type: input
+    id: versions
+    attributes:
+      label: "Home Assistant and EnergyCost versions"
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: "Cost scope and charge category"
+    validations:
+      required: true
+  - type: textarea
+    id: inputs
+    attributes:
+      label: "Synthetic dates, kWh by zone, rates and rounding"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: "Expected amount and formula"
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: "Calculated amount and difference"
+    validations:
+      required: true
