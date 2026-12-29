@@ -1,5 +1,16 @@
 """Local single-rate supply setup."""
-import math
+import csv
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+from homeassistant.core import callback
+from homeassistant.util import dt as dt_util
+from .billing import DATES, GRID, LEVELS, OTHER, PRICES, number, profiles, validate
+from .billing import ChangeError, LOW_GRID, STATEMENT, signed
+from .settlement import settle
+from .tracking import tree
+from .solar import windows
+from homeassistant.helpers.selector import DateSelector, TextSelector, TextSelectorConfig
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.helpers.selector import EntitySelector, EntitySelectorConfig
@@ -12,15 +23,444 @@ class EnergyCostFlow(config_entries.ConfigFlow, domain="energycost"):
         if user_input is not None:
             meter = user_input["meter"]
             state = self.hass.states.get(meter)
-            if (math.isfinite(user_input["rate"]) and state and state.attributes.get("device_class") == "energy"
+            try:
+                number(format(Decimal(str(user_input["rate"])), "f"))
+            except ValueError:
+                errors["rate"] = "invalid_rate"
+            if (not errors and state and state.attributes.get("device_class") == "energy"
                     and state.attributes.get("state_class") in ("total_increasing", "total")
                     and state.attributes.get("unit_of_measurement") in ("Wh", "kWh")):
                 self._async_abort_entries_match({"meter": meter})
                 return self.async_create_entry(title=user_input["name"], data=user_input)
-            errors["meter"] = "invalid_meter"
+            if not errors:
+                errors["meter"] = "invalid_meter"
         return self.async_show_form(step_id="user", errors=errors, data_schema=vol.Schema({
             vol.Required("name", default="EnergyCost"): vol.All(str, vol.Length(min=1)),
             vol.Required("meter"): EntitySelector(EntitySelectorConfig(
                 filter={"domain": "sensor", "device_class": "energy"})),
             vol.Required("rate"): vol.All(vol.Coerce(float), vol.Range(min=0)),
         }))
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry):
+        return BillingOptions()
+
+
+def form(fields, data, choices=None):
+    spec = {}
+    for key in fields:
+        validator = vol.In(choices[key]) if choices and key in choices else str
+        if key in ("reconcile", "timed", "guided"):
+            spec[vol.Optional(key, default=data.get(key, False))] = bool
+        elif key in ("start", "end"):
+            spec[vol.Required(key, **({"default": data[key]} if data.get(key) else {}))] = DateSelector()
+        elif key in ("opening", "closing"):
+            spec[vol.Required(key, description={"suggested_value": data.get(key, "")})] = str
+        elif key == "submeters":
+            spec[vol.Optional(key, description={"suggested_value": data.get(key, "")})] = TextSelector(TextSelectorConfig(multiline=True))
+        elif key in DATES or key in ("cycle_end", "discount_kwh", "contract_name", "end", "closing", "actual"):
+            spec[vol.Optional(key, description={"suggested_value": data.get(key, "")})] = str
+        else:
+            spec[vol.Required(key, default=data.get(key, "0"))] = validator
+    return vol.Schema(spec)
+
+
+class BillingOptions(config_entries.OptionsFlow):
+    """Copy the selected CSV row so later edits never rewrite the active contract."""
+
+    async def async_step_init(self, user_input=None):
+        entry = self.config_entry
+        if user_input is None:
+            self.data = {"level": "supply", "mode": "flat", "rate": format(Decimal(str(entry.data["rate"])), "f"),
+                         "source": "manual", "start": dt_util.now().date().isoformat(),
+                         **entry.options}
+            self.data.update(period="closed" if self.data.get("end") else "live",
+                             scheme=self.data.get("scheme", "none"), timed=bool(self.data.get("windows")))
+            self.data.setdefault("forecast", "average")
+            self.data.setdefault("allocation", "variable")
+            self.history = list(self.data.pop("tariff_history", []))
+            self.previous = self._snapshot(self.data) if entry.options else None
+            meter = self.hass.states.get(entry.data["meter"])
+            self.unit = meter.attributes.get("unit_of_measurement") if meter else None
+            try:
+                self.rows = await self.hass.async_add_executor_job(
+                    profiles, Path(self.hass.config.path("energycost.csv")))
+            except (OSError, ValueError, csv.Error):
+                self.rows = {}
+                self.warning = "invalid_csv"
+            else:
+                self.warning = None
+        if user_input is not None:
+            if user_input.get("timed") and user_input["scheme"] == "net_metering":
+                self.warning = "invalid_special"
+            else:
+                self.data.update(user_input)
+                self.data["timed"] = user_input.get("timed", False)
+                self.data["advanced"] = "advanced" if self.data["timed"] or self.data["scheme"] != "none" else "standard"
+                return await self._period(None)
+        labels = {"manual": "Manual / Current"}
+        labels.update({k: f"{v['provider']} {v['plan']} ({k})" for k, v in self.rows.items()})
+        for i, record in enumerate(self.history):
+            labels[f"history:{i}"] = (f"#{i+1} {record['contract_name']} "
+                                       f"{record['valid_from']} – {record['valid_until']} "
+                                       f"({record['rate']} €/kWh)")
+        return self.async_show_form(step_id="init", errors={"base": self.warning} if self.warning else {},
+            data_schema=form(["period", "source", "level", "scheme", "timed"],
+                {**self.data, "source": "manual", **(user_input or {})},
+                {"period": ["live", "closed"], "source": labels, "level": list(LEVELS),
+                 "scheme": ["none", "pv", "net_metering", "net_billing"]}))
+
+    async def async_step_closed(self, user_input=None):
+        return await self._period(user_input)
+
+    async def async_step_live(self, user_input=None):
+        return await self._period(user_input)
+
+    async def _period(self, user_input):
+        entry = self.config_entry
+        step = self.data["period"]
+        fields = ["start", "opening"]
+        fields += (["end", "closing", "actual", "reconcile", "guided"] if step == "closed"
+                   else ["cycle_end", "forecast", "submeters", "allocation"])
+        if self.data["advanced"] == "advanced" and "guided" in fields:
+            fields.remove("guided")
+        errors = {}
+        if user_input is not None:
+            try:
+                if date.fromisoformat(user_input["start"]) > dt_util.now().date():
+                    raise ValueError
+                opening = number(user_input["opening"])
+                closed = step == "closed"
+                if closed != bool(user_input.get("closing")):
+                    raise ValueError
+                if closed and (not date.fromisoformat(user_input["start"]) <= date.fromisoformat(user_input["end"]) <= dt_util.now().date()
+                               or number(user_input["closing"]) < opening):
+                    raise ValueError
+                if user_input.get("actual"):
+                    signed(user_input["actual"])
+                    if not closed:
+                        raise ValueError
+                state = self.hass.states.get(entry.data["meter"])
+                unit = state.attributes.get("unit_of_measurement") if state else None
+                if unit not in ("Wh", "kWh"):
+                    raise ValueError
+                if user_input.get("cycle_end") and (closed or date.fromisoformat(user_input["cycle_end"]) < dt_util.now().date()):
+                    raise ValueError
+                for key in tree(entry.data["meter"], user_input.get("submeters", "")):
+                    child = self.hass.states.get(key)
+                    if (not child or child.attributes.get("device_class") != "energy"
+                            or child.attributes.get("state_class") not in ("total", "total_increasing")
+                            or child.attributes.get("unit_of_measurement") not in ("Wh", "kWh")
+                            or key == "sensor.unallocated"):
+                        raise ValueError
+            except ValueError:
+                errors["base"] = "invalid_period"
+            else:
+                source = self.data["source"]
+                if (any(self.data.get(k, "") != user_input.get(k, "") for k in ("start", "end"))
+                        or source != "manual"):
+                    self.data.update(export_kwh="", pv_kwh="", seed_kwh="")
+                    self.data.pop("windows", None)
+                    for key in (*STATEMENT, *LOW_GRID, "low_kwh", "discount_kwh"):
+                        self.data.pop(key, None)
+                self.data.update(unit=unit, end="", closing="", actual="", cycle_end="", submeters="")
+                self.data.update(user_input)
+                self.guided = closed and user_input.get("guided", False)
+                self.data.pop("guided", None)
+                self.data["reconcile"] = closed and (self.guided or user_input.get("reconcile", False))
+                if source.startswith("history:"):
+                    self.data.update(self.history[int(source.split(":")[1])])
+                    self.data.pop("discount_kwh", None)
+                elif source != "manual":
+                    self.data.update(self.rows[source])
+                    self.data["contract_name"] = " ".join((self.data["provider"], self.data["plan"]))
+                    self.data.pop("discount_kwh", None)
+                return await self.async_step_prices()
+        return self.async_show_form(step_id=step, errors=errors,
+            description_placeholders={"unit": self.unit or "Wh/kWh"},
+            data_schema=form(fields, {**self.data, **(user_input or {})}, {
+                "forecast": ["average", "rolling", "weighted"],
+                "allocation": ["variable", "supply", "full"]}))
+
+    @staticmethod
+    def _snapshot(data):
+        keys = ["contract_name", "mode", *PRICES, *DATES, *GRID, *OTHER]
+        return {key: data.get(key, "") for key in keys}
+
+    async def async_step_prices(self, user_input=None):
+        fields = ["contract_name", "mode", *PRICES, *DATES, "discount_kwh"]
+        if self.data["advanced"] == "advanced":
+            self.data["low_kwh"] = "0"
+        elif self.data["level"] == "supply" or self.data.get("end"):
+            fields.append("low_kwh")
+        return self._step("prices", fields, user_input,
+                          None if self.data["level"] == "supply" else "grid")
+
+    async def async_step_grid(self, user_input=None):
+        return self._step("grid", GRID, user_input,
+                          "other" if self.data["level"] == "full" else None)
+
+    async def async_step_other(self, user_input=None):
+        return self._step("other", OTHER, user_input, None)
+
+    def _step(self, step, fields, values, following):
+        errors = {}
+        if values is not None:
+            candidate = {**self.data, **{k: values.get(k, "") for k in fields}}
+            if not candidate.get("end") and candidate["level"] != "supply":
+                candidate["low_kwh"] = "0"
+            try:
+                for key in PRICES + GRID + OTHER:
+                    candidate.setdefault(key, "0")
+                validate(candidate)
+                if (self.guided or candidate["timed"]) and (candidate["mode"] != "flat" or number(candidate["discount"])):
+                    raise ValueError
+                for key in ("discount_kwh", "low_kwh"):
+                    if candidate.get(key):
+                        number(candidate[key])
+                if candidate.get("end"):
+                    usage = number(candidate["closing"]) - number(candidate["opening"])
+                    if candidate["unit"] == "Wh":
+                        usage /= 1000
+                    if number(candidate.get("low_kwh") or 0) > usage:
+                        raise ValueError
+                if (number(candidate["discount"]) and candidate.get("discount_until")
+                        and date.fromisoformat(candidate["start"]) <= date.fromisoformat(candidate["discount_until"])
+                        < (date.fromisoformat(candidate["end"]) if candidate.get("end") else dt_util.now().date())
+                        and not candidate.get("discount_kwh")):
+                    raise ValueError
+                if candidate.get("valid_from") and date.fromisoformat(candidate["start"]) < date.fromisoformat(candidate["valid_from"]):
+                    raise ValueError
+                end = date.fromisoformat(candidate["end"]) if candidate.get("end") else dt_util.now().date()
+                if candidate.get("valid_until") and end > date.fromisoformat(candidate["valid_until"]):
+                    raise ValueError
+            except ValueError:
+                errors["base"] = "invalid_tariff"
+            else:
+                self.data = candidate
+                if not following:
+                    if candidate.get("advanced") == "advanced":
+                        return self._special(None)
+                    candidate.update(scheme="none", windows="", export_meter="", pv_meter="")
+                    return self._finish(candidate)
+                return self._step(following, GRID if following == "grid" else OTHER, None, None)
+        return self.async_show_form(step_id=step, errors=errors,
+            data_schema=form(fields, self.data, {"mode": ["flat", "progressive", "threshold"]}))
+
+    async def async_step_special(self, user_input=None):
+        return self._special(user_input)
+
+    def _special(self, user_input):
+        d = self.data
+        keys = ["export_meter", "pv_meter", "export_kwh", "pv_kwh", "sell_rate",
+                "credit", "windows", "seed_kwh"]
+        schema = {}
+        scheme = d["scheme"]
+        if scheme == "net_metering":
+            schema[vol.Required("yko_basis", default=d.get("yko_basis", "import"))] = vol.In(["import", "site"])
+        for key in keys:
+            if key in ("windows", "seed_kwh"):
+                if not d["timed"]:
+                    continue
+            elif (scheme == "none" or (key == "credit" and scheme != "net_metering")
+                  or (key == "sell_rate" and scheme != "net_billing")):
+                continue
+            validator = str
+            if key.endswith("_meter"):
+                if d.get("end"):
+                    continue
+                validator = EntitySelector(EntitySelectorConfig(
+                    filter={"domain": "sensor", "device_class": "energy"}))
+            if key == "windows":
+                validator = TextSelector(TextSelectorConfig(multiline=True))
+            hint = {"suggested_value": d[key]} if d.get(key) else {}
+            field = vol.Optional if key == "credit" else vol.Required
+            schema[field(key, description=hint)] = validator
+        errors = {}
+        if user_input is not None:
+            p = {key: user_input.get(key, "").strip() for key in keys}
+            p["yko_basis"] = user_input.get("yko_basis", "import")
+            p["scheme"] = scheme
+            try:
+                if scheme != "none":
+                    used = {self.config_entry.data["meter"]}
+                    for label in ("export", "pv"):
+                        number(p[label + "_kwh"])
+                        if d.get("end"):
+                            continue
+                        meter = p[label + "_meter"]
+                        state = self.hass.states.get(meter) if meter else None
+                        if (not state or meter in used or state.attributes.get("unit_of_measurement")
+                                not in ("Wh", "kWh") or state.attributes.get("state_class")
+                                not in ("total", "total_increasing")):
+                            raise ValueError
+                        used.add(meter)
+                    if d.get("end") and number(p["pv_kwh"]) < number(p["export_kwh"]):
+                        raise ValueError
+                    if scheme == "net_billing":
+                        number(p["sell_rate"])
+                    if scheme == "net_metering":
+                        number(p["credit"] or 0)
+                if scheme != "net_billing":
+                    p["sell_rate"] = ""
+                if scheme != "net_metering":
+                    p["credit"] = ""
+                if d["timed"] and not p["windows"]:
+                    raise ValueError
+                if p["windows"]:
+                    rules = windows(p["windows"])
+                    if (scheme == "net_metering" or d["mode"] != "flat"
+                            or number(d["discount"]) or not rules):
+                        raise ValueError
+                    seed = number(p["seed_kwh"])
+                    if sum(rule[4] for rule in rules) > seed:
+                        raise ValueError
+                    if d.get("end"):
+                        usage = number(d["closing"]) - number(d["opening"])
+                        if d["unit"] == "Wh":
+                            usage /= 1000
+                    else:
+                        state = self.hass.states.get(self.config_entry.data["meter"])
+                        usage = number(state.state if state else "") - number(d["opening"])
+                        if d["unit"] == "Wh":
+                            usage /= 1000
+                    previous = self.config_entry.options
+                    same = all({**d, **p}.get(k) == previous.get(k) for k in
+                               ("windows", "seed_kwh", "start", "opening", "end"))
+                    if usage != seed and (not same or d.get("end")):
+                        raise ValueError
+                if (scheme != "none" or p["windows"]) and number(d.get("low_kwh") or 0):
+                    raise ValueError
+            except ValueError:
+                errors["base"] = "invalid_special"
+            else:
+                d.update(p)
+                return self._finish(d)
+        return self.async_show_form(step_id="special", data_schema=vol.Schema(schema), errors=errors)
+
+    def _finish(self, candidate):
+        self.data = candidate
+        if self.guided:
+            self.parts = []
+            return self._segment(None)
+        if candidate.get("reconcile") or (candidate["level"] != "supply" and number(candidate.get("low_kwh") or 0)):
+            return self._statement(None)
+        return self._save({k: v for k, v in candidate.items() if k not in (*STATEMENT, *LOW_GRID)})
+
+    async def async_step_segment(self, user_input=None):
+        return self._segment(user_input)
+
+    def _segment(self, values):
+        d = self.data
+        days = (date.fromisoformat(d["end"]) - date.fromisoformat(d["start"])).days + 1
+        total = (number(d["closing"]) - number(d["opening"])) / (1000 if d["unit"] == "Wh" else 1)
+        low = number(d.get("low_kwh") or 0)
+        left = [days, total - low, low]
+        for row in self.parts:
+            for index, value in enumerate([row[0], row[1], row[3]]):
+                left[index] -= value
+        errors = {}
+        if values is not None:
+            if values.get("restart"):
+                self.parts.clear()
+                return self._segment(None)
+            try:
+                row = [number(values.get(key, "0")) for key in ("days", "normal", "rate", "low", "reduced_rate")]
+                if not row[0] or row[0] != int(row[0]) or any(a > b for a, b in zip([row[0], row[1], row[3]], left)):
+                    raise ValueError
+                if row[0] == left[0] and [row[0], row[1], row[3]] != left:
+                    raise ValueError
+            except ValueError:
+                errors["base"] = "invalid_segment"
+            else:
+                self.parts.append(row)
+                if row[0] < left[0]:
+                    return self._segment(None)
+                d["segments"] = "\n".join(";".join(map(str, part)) for part in self.parts)
+                return self._statement(None)
+        fields = ["days", "normal", "rate"]
+        if low:
+            fields += ["low", "reduced_rate"]
+        defaults = dict(days=left[0], normal=left[1], low=left[2], rate=d["rate"], reduced_rate=d["reduced_rate"])
+        schema = {vol.Required(k, default=str((values or {}).get(k, defaults[k]))): str for k in fields}
+        if self.parts:
+            schema[vol.Optional("restart", default=False)] = bool
+        return self.async_show_form(step_id="segment", errors=errors, data_schema=vol.Schema(schema),
+            description_placeholders={"days": str(left[0]), "normal": str(left[1]), "low": str(left[2])})
+
+    async def async_step_statement(self, user_input=None):
+        return self._statement(user_input)
+
+    def _statement(self, values):
+        d = self.data
+        fields = []
+        choices = {"grid_round": ["lines", "combined"], "kind": ["settlement", "estimated", "final"],
+                   "band_round": ["fractional", "whole"], "vat_round": ["truncate", "nearest"]}
+        if d["level"] != "supply":
+            fields.extend(("band_round", "grid_round"))
+            if number(d.get("low_kwh") or 0):
+                fields.extend(LOW_GRID)
+        if d["level"] == "full":
+            fields.extend(("vat_round", "misc"))
+        if d.get("reconcile"):
+            fields.extend(k for k in STATEMENT if k not in ("band_round", "grid_round", "vat_round", "misc"))
+        if "segments" in fields and (self.guided or d["advanced"] == "advanced" or d["mode"] != "flat" or number(d["discount"])):
+            fields.remove("segments")
+        errors = {}
+        if values is not None:
+            p = {k: v for k, v in d.items() if k not in (*STATEMENT, *LOW_GRID)}
+            p.update({k: values.get(k, "") for k in fields})
+            if self.guided:
+                p["segments"] = d["segments"]
+            try:
+                usage = number(p["closing"]) - number(p["opening"])
+                if p["unit"] == "Wh":
+                    usage /= 1000
+                result = settle(p, usage, date.fromisoformat(p["end"]), None, {}, None)
+            except ChangeError:
+                errors["changes"] = "invalid_changes"
+            except ValueError:
+                errors["base"] = "invalid_statement"
+            else:
+                if not p.get("reconcile"):
+                    return self._save(p)
+                self.pending = p
+                self.preview = {key: str(result[key]) for key in ("energy_cost", "total", "payable")}
+                self.preview["delta"] = str(result.get("payable_difference", "—"))
+                return self._review()
+            d = {**d, **values}
+        schema = {}
+        for key in fields:
+            if key in choices:
+                schema[vol.Required(key, default=d.get(key, choices[key][0]))] = vol.In(choices[key])
+            elif key in LOW_GRID:
+                schema[vol.Required(key, description={"suggested_value": d.get(key, "")})] = str
+            else:
+                field = vol.Optional(key, description={"suggested_value": d.get(key, "")})
+                schema[field] = TextSelector(TextSelectorConfig(multiline=True)) if key in ("segments", "changes") else str
+        return self.async_show_form(step_id="statement", errors=errors, data_schema=vol.Schema(schema))
+
+    def _review(self):
+        return self.async_show_form(step_id="review", description_placeholders=self.preview,
+            data_schema=vol.Schema({vol.Required("action", default="save"): vol.In(
+                ["save", "edit", "rebuild"] if self.guided else ["save", "edit"])}))
+
+    async def async_step_review(self, user_input=None):
+        if user_input is None:
+            return self._review()
+        if user_input["action"] == "rebuild":
+            self.data = self.pending
+            self.parts = []
+            return self._segment(None)
+        if user_input["action"] == "edit":
+            self.data = self.pending
+            return self._statement(None)
+        return self._save(self.pending)
+
+    def _save(self, candidate):
+        if (self.previous and self.previous != self._snapshot(candidate)
+                and self.previous not in self.history):
+            self.history.append(self.previous)
+        candidate["tariff_history"] = self.history
+        return self.async_create_entry(title="", data=candidate)

@@ -7,14 +7,185 @@
           "name": "Supply name",
           "meter": "Grid import meter",
           "rate": "Supply rate (€/kWh)"
+        },
+        "description": "Choose a cumulative grid import meter. After setup, open Configure to set the billing period and charges."
+      }
+    },
+    "error": {
+      "invalid_meter": "Choose a cumulative Wh or kWh meter.",
+      "invalid_rate": "Invalid rate."
+    },
+    "abort": {
+      "already_configured": "Meter already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "What would you like to calculate?",
+        "description": "Choose **live** for ongoing tracking or **closed** to check a bill. **supply** covers supplier charges, **regulated** adds network and regulated charges, and **full** adds taxes and local fees.",
+        "data": {
+          "period": "Billing mode",
+          "source": "CSV profile or current settings",
+          "level": "Cost scope",
+          "scheme": "Solar setup",
+          "timed": "Use time windows"
+        },
+        "data_description": {
+          "scheme": "Choose none without solar. Use pv to track generation without settlement.",
+          "timed": "For hourly offers or free hours, even without solar. Leave off for a simple reduced-zone kWh total."
+        }
+      },
+      "prices": {
+        "title": "Supply",
+        "description": "Rates in €/kWh. Dates YYYY-MM-DD. Regulated dual-zone billing requires a closed period.",
+        "data": {
+          "contract_name": "Plan name",
+          "mode": "Tier rule",
+          "rate": "Rate",
+          "fixed": "Fixed €/month",
+          "discount": "Discount",
+          "service": "Service €/month",
+          "threshold": "Period threshold kWh",
+          "upper_rate": "Upper rate",
+          "reduced_rate": "Reduced rate",
+          "valid_from": "Contract start",
+          "valid_until": "Contract end",
+          "free_until": "Free service through",
+          "discount_until": "Discount through",
+          "discount_kwh": "Eligible normal kWh if discount expires mid-period",
+          "low_kwh": "Reduced kWh included in total"
+        }
+      },
+      "grid": {
+        "title": "Regulated charges",
+        "description": "Normal zone. Energy rates in €/kWh.",
+        "data": {
+          "kva": "Capacity kVA",
+          "transmission": "Transmission",
+          "network": "Distribution",
+          "capacity": "Capacity €/kVA/year",
+          "yko1": "YKO 1",
+          "yko2": "YKO 2",
+          "yko3": "YKO 3",
+          "etmear": "ETMEAR"
+        }
+      },
+      "other": {
+        "title": "Taxes and other charges",
+        "description": "Excise in €/kWh. Enter 6 for 6%.",
+        "data": {
+          "excise": "Excise",
+          "fee_pct": "Special fee %",
+          "vat_pct": "VAT %",
+          "municipal": "Municipal fees €/year",
+          "city": "City tax €/year",
+          "tap": "TAP €/year",
+          "ert": "ERT €/year"
+        }
+      },
+      "special": {
+        "description": "Live: enter opening readings in kWh. Closed: enter period totals. Each window uses date or *, start, end, final EUR/kWh and prior window kWh. Example *;13:00;16:00;0;4. Use a flat rate without additional discounts.",
+        "title": "Solar and time-of-use rates",
+        "data": {
+          "export_meter": "Grid export meter",
+          "credit": "Previous credit kWh",
+          "seed_kwh": "Total import since period start when entering windows (kWh)",
+          "sell_rate": "Export compensation EUR/kWh",
+          "scheme": "Settlement scheme",
+          "pv_kwh": "Generation kWh",
+          "export_kwh": "Export kWh",
+          "pv_meter": "Generation meter",
+          "windows": "Time windows",
+          "yko_basis": "Net metering YKO basis (import or site consumption)"
+        }
+      },
+      "statement": {
+        "title": "Statement reconciliation",
+        "description": "Optional rows of days;normal kWh;rate;reduced kWh;rate. Use final flat rates without extra discounts, solar or time windows. Credits in ± fields are negative. One row per effective date, e.g. YYYY-MM-DD;network=0.004;capacity=10. Usage is prorated by day. Combined rounds transmission, network and capacity together.",
+        "data": {
+          "kind": "Statement type",
+          "segments": "Subperiods",
+          "low_yko1": "Reduced YKO 1 €/kWh",
+          "low_yko2": "Reduced YKO 2 €/kWh",
+          "low_yko3": "Reduced YKO 3 €/kWh",
+          "band_round": "YKO band limits",
+          "vat_round": "VAT rounding",
+          "misc": "Other period charges ±€ after tax",
+          "deposit": "Deposit €",
+          "refund": "Deposit refund €",
+          "advance": "Previous advances to deduct €",
+          "balance": "Previous balance ±€",
+          "adjustment": "Other movements ±€",
+          "actual_payable": "Actual payable ±€",
+          "changes": "Dated rate changes",
+          "grid_round": "Transmission and network rounding"
+        }
+      },
+      "review": {
+        "title": "Review before saving",
+        "description": "Energy **€{energy_cost}** · Period **€{total}** · Payable **€{payable}** · Payable difference **{delta}** (€). Choose edit to revise the statement or save to apply. In guided mode, rebuild starts the subperiods again.",
+        "data": {
+          "action": "Action"
+        }
+      },
+      "live": {
+        "title": "Live tracking",
+        "description": "Meter unit **{unit}**. The sensor supplies the current reading. The billing end date and submeters are optional.",
+        "data": {
+          "start": "Period start",
+          "opening": "Opening meter reading",
+          "cycle_end": "Expected billing end",
+          "forecast": "Forecast method",
+          "submeters": "Submeters, one per line",
+          "allocation": "Cost allocation"
+        },
+        "data_description": {
+          "opening": "Cumulative reading at the start of the period, in the sensor's unit. Use the reading at that time, even if it differs from today's value.",
+          "submeters": "sensor.child;main;kWh"
+        }
+      },
+      "closed": {
+        "title": "Check a bill",
+        "description": "Meter unit **{unit}**. Use two readings from the same meter. For example, 1300 − 1000 = 300 units consumed.",
+        "data": {
+          "start": "Period start",
+          "opening": "Opening meter reading",
+          "end": "Period end",
+          "closing": "Closing meter reading",
+          "actual": "Actual period cost €",
+          "reconcile": "Reconcile statement (closed period)",
+          "guided": "Guide me through subperiods"
+        },
+        "data_description": {
+          "closing": "Cumulative reading at the end of the period, before subtracting the opening reading.",
+          "opening": "Cumulative reading at the start of the period, in the sensor's unit. Use the reading at that time, even if it differs from today's value.",
+          "reconcile": "Include deposits and account movements to compare the amount payable.",
+          "guided": "For price changes with known kWh per interval. Enables reconciliation. Use flat with no extra discount, solar or time windows.",
+          "actual": "Optional. Enter the cost for the selected scope only. Exclude deposits, previous balances and payments on account."
+        }
+      },
+      "segment": {
+        "title": "Add a subperiod",
+        "description": "Remaining **{days}** days, **{normal}** normal kWh and **{low}** reduced kWh. Enter the next interval in order, using its final rates.",
+        "data": {
+          "low": "Reduced kWh included in total",
+          "restart": "Restart subperiods",
+          "days": "Days",
+          "reduced_rate": "Reduced rate",
+          "normal": "Normal kWh",
+          "rate": "Final rate €/kWh"
         }
       }
     },
     "error": {
-      "invalid_meter": "Choose a cumulative Wh or kWh meter."
-    },
-    "abort": {
-      "already_configured": "Meter already configured."
+      "invalid_period": "Check dates, readings and meter relationships. Guided subperiods require solar and time windows to be off.",
+      "invalid_csv": "Invalid CSV. Manual entry remains available.",
+      "invalid_tariff": "Check rates, dates and eligible kWh. For time windows or guided subperiods select flat with zero discount.",
+      "invalid_special": "Check meters, period kWh, windows and discounts. Time windows do not support net metering or tiers.",
+      "invalid_statement": "Check amounts, days, kWh totals by zone and tariff compatibility.",
+      "invalid_changes": "Use increasing dates within the period and supported keys and values. Do not mix energy rate changes with subperiods.",
+      "invalid_segment": "Check remaining days and kWh. The last interval must account for all remaining usage."
     }
   }
 }

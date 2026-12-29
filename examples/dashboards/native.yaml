@@ -1,0 +1,31 @@
+# version: 1
+# last_modified: 2026-12-29
+title: EnergyCost Native V1
+views:
+  - title: Energy
+    path: overview
+    cards:
+      - type: entities
+        title: Monthly energy
+        entities:
+          - sensor.energycost_energy_month
+          - sensor.energycost_month_cost
+          - sensor.energycost_forecast_month_energy
+          - sensor.energycost_forecast_month_cost
+          - number.energycost_monthly_budget
+          - sensor.energycost_budget_remaining
+          - binary_sensor.energycost_budget_exceeded
+          - binary_sensor.energycost_budget_at_risk
+      - type: entities
+        title: Bill
+        entities:
+          - sensor.energycost_supply
+          - sensor.energycost_regulated
+          - sensor.energycost_other
+          - sensor.energycost_total
+          - sensor.energycost_forecast_bill
+      - type: history-graph
+        title: Consumption
+        hours_to_show: 24
+        entities:
+          - sensor.energycost_consumption

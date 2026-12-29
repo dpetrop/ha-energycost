@@ -1,17 +1,171 @@
-"""Supply price for a manual single-rate contract."""
+"""Event-driven estimates from a cumulative import meter."""
+from datetime import date, timedelta
+from decimal import Decimal
 from homeassistant.components.sensor import SensorEntity
+from homeassistant.core import callback
+from homeassistant.helpers.event import async_track_state_change_event, async_track_time_change, async_track_time_interval
+from homeassistant.util import dt as dt_util
+
+from .billing import LOW_GRID, MOVEMENTS, number, signed
+from .settlement import settle
+from .solar import windows, slot
+from .live import update
+from .tracking import tree
+
+GROUPS = {
+    "supply": "fixed energy reduced discount service free_service supply",
+    "regulated": "transmission network capacity yko1 yko2 yko3 etmear regulated",
+    "full": "excise fee vat municipal city tap ert other",
+}
+
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities([SupplyRate(entry)])
+    p = entry.options
+    meter = entry.data["meter"]
+    rate = Metric(entry, "supply_rate", "EUR/kWh")
+    rate.set_value(Decimal(str(p.get("rate", entry.data["rate"])).replace(",", ".")))
+    rate._attr_extra_state_attributes = {"meter": meter, "source": p.get("source", "manual"),
+                                         "contract": p.get("contract_name", "")}
+    if not p:
+        async_add_entities([rate])
+        return
+    runtime = entry.runtime_data
+    live = not p.get("end")
+    scheme = p.get("scheme", "none")
+    pv_meters = [p["pv_meter"], p["export_meter"]] if live and scheme != "none" else []
+    nodes = tree(meter, p.get("submeters", "")) if live else {}
+    metrics = {"consumption": Metric(entry, "consumption", "kWh"),
+               "total": Metric(entry, "total", "EUR")}
+    if not live:
+        metrics["energy_cost"] = Metric(entry, "energy_cost", "EUR")
+        if p.get("reconcile"):
+            for key in (*MOVEMENTS, "payable"):
+                metrics[key] = Metric(entry, key, "EUR")
+            if p.get("actual_payable"):
+                metrics["payable_difference"] = Metric(entry, "payable_difference", "EUR")
+        if p.get("grid_round") == "combined":
+            metrics["grid_rounding"] = Metric(entry, "grid_rounding", "EUR")
+        if p.get("misc"):
+            metrics["misc"] = Metric(entry, "misc", "EUR")
+        if p["level"] != "supply" and number(p.get("low_kwh") or 0):
+            for key in LOW_GRID:
+                metrics[key] = Metric(entry, key, "EUR")
+    if scheme != "none":
+        for key in ("grid_import", "grid_export", "production", "self_consumption",
+                    "site_consumption", "billable_energy"):
+            metrics[key] = Metric(entry, key, "kWh")
+        if scheme == "net_metering":
+            metrics["credit_kwh"] = Metric(entry, "credit_kwh", "kWh")
+        if scheme == "net_billing":
+            for key in ("export_value", "net_cost"):
+                metrics[key] = Metric(entry, key, "EUR")
+    if p.get("windows"):
+        metrics["free_energy"] = Metric(entry, "free_energy", "kWh")
+        if live:
+            metrics["current_price"] = Metric(entry, "current_price", "EUR/kWh")
+            metrics["next_hour_price"] = Metric(entry, "next_hour_price", "EUR/kWh")
+    for level, keys in GROUPS.items():
+        metrics.update({key: Metric(entry, key, "EUR") for key in keys.split()})
+        if level == p["level"]:
+            break
+
+    if p.get("actual"):
+        metrics["difference"] = Metric(entry, "difference", "EUR")
+
+    if live:
+        metrics["history_days"] = Metric(entry, "history_days", "d")
+        metrics["data_quality"] = Metric(entry, "data_quality", None)
+        for unit, names in (
+            ("kWh", "energy_today energy_yesterday energy_week energy_month energy_previous_month energy_year forecast_month_energy"),
+            ("EUR", "month_cost forecast_month_cost forecast_bill budget_remaining"),
+            ("%", "budget_usage"),
+        ):
+            for key in names.split():
+                metrics[key] = Metric(entry, key, unit)
+        if nodes:
+            for name in ["unallocated", *(key.split(".", 1)[1] for key in nodes)]:
+                for prefix, unit in (("part_", "kWh"), ("cost_", "EUR")):
+                    metrics[prefix + name] = Metric(entry, prefix + name, unit)
+
+    @callback
+    def refresh(event=None):
+        runtime["recent"] = {}
+        values = {}
+        reason = allocation_issue = None
+        runtime["budget_exceeded"] = runtime["budget_at_risk"] = None
+        try:
+            if live:
+                allocation_issue = update(hass, entry, dt_util.now(), nodes, values)
+            else:
+                usage = number(p["closing"]) - number(p["opening"])
+                if p.get("unit") == "Wh":
+                    usage /= 1000
+                values = settle(p, usage, date.fromisoformat(p["end"]), None, {}, None)
+                values["consumption"] = usage
+            if p.get("actual"):
+                values["difference"] = values["total"] - signed(p["actual"])
+        except ValueError as err:
+            values.clear()
+            reason = str(err)
+        if live:
+            if not values:
+                runtime["data"].setdefault("log", {})["gap"] = True
+            values["data_quality"] = ("reset" if runtime["data"].get("log", {}).get("reset")
+                                      else "unavailable_data" if reason
+                                      else "submeter_issue" if allocation_issue
+                                      else runtime.get("quality"))
+            metrics["history_days"]._attr_extra_state_attributes = {"daily_kwh": runtime["recent"]}
+            if p.get("windows"):
+                now = dt_util.now()
+                rules = windows(p["windows"])
+                for key, instant in (("current_price", now),
+                                     ("next_hour_price", dt_util.as_local(dt_util.utcnow().replace(
+                                         minute=0, second=0, microsecond=0) + timedelta(hours=1)))):
+                    idx = slot(rules, instant)
+                    values[key] = rules[idx][3] if idx >= 0 else number(p["rate"])
+                runtime["free_energy_now"] = values["current_price"] == 0
+            if not runtime.get("pending"):
+                runtime["pending"] = True
+
+                def snapshot():
+                    runtime["pending"] = False
+                    return runtime["data"]
+
+                runtime["store"].async_delay_save(snapshot, 30)
+            for flag in runtime["flags"].values():
+                if flag.hass and flag.entity_id:
+                    flag.async_write_ha_state()
+        metrics["total"]._attr_extra_state_attributes = {
+            "allocation_issue": allocation_issue, "contract_end": p.get("valid_until") or None,
+            "period_start": p["start"], "level": p["level"], "issue": reason,
+            "period_end": p.get("end") or dt_util.now().date().isoformat(),
+            "rate_changes": len((p.get("changes") or "").strip().splitlines()),
+            "statement_kind": p.get("kind"), "estimated": True, "meter": meter,
+        }
+        for key, entity in metrics.items():
+            entity.set_value(values.get(key))
+
+    runtime["refresh"] = refresh
+    refresh()
+    async_add_entities([rate, *metrics.values()])
+    entry.async_on_unload(async_track_state_change_event(hass, [meter, *nodes, *pv_meters], refresh))
+    entry.async_on_unload(async_track_time_change(hass, refresh, hour=0, minute=0, second=0))
+    if live:
+        entry.async_on_unload(async_track_time_interval(hass, refresh, timedelta(minutes=1 if p.get("windows") else 5)))
 
 
-class SupplyRate(SensorEntity):
+class Metric(SensorEntity):
     _attr_should_poll = False
-    _attr_native_unit_of_measurement = "EUR/kWh"
-    _attr_icon = "mdi:currency-eur"
 
-    def __init__(self, entry):
-        self._attr_unique_id = f"{entry.entry_id}_supply_rate"
-        self._attr_name = f"{entry.title} Supply rate"
-        self._attr_native_value = entry.data["rate"]
-        self._attr_extra_state_attributes = {"meter": entry.data["meter"], "source": "manual"}
+    def __init__(self, entry, key, unit):
+        self._attr_unique_id = f"{entry.entry_id}_{key}"
+        self._attr_name = f"{entry.title} {key.replace('_', ' ').capitalize()}"
+        self._attr_native_unit_of_measurement = unit
+        self._attr_icon = "mdi:lightning-bolt" if unit == "kWh" else "mdi:currency-eur"
+
+    @callback
+    def set_value(self, value):
+        self._attr_available = value is not None
+        self._attr_native_value = value
+        if self.hass and self.entity_id:
+            self.async_write_ha_state()

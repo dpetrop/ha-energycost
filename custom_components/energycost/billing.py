@@ -1,0 +1,242 @@
+"""Offline billing. Reference rules from the original dashboard, not official rates."""
+import csv
+from datetime import date
+from decimal import Decimal as D, ROUND_DOWN, ROUND_HALF_UP
+import re
+
+PRICES = "rate fixed discount service threshold upper_rate reduced_rate".split()
+GRID = "kva transmission network capacity yko1 yko2 yko3 etmear".split()
+OTHER = "excise fee_pct vat_pct municipal city tap ert".split()
+DATES = "valid_from valid_until free_until discount_until".split()
+FIELDS = ["id", "provider", "plan", "mode", *DATES, *PRICES, *GRID, *OTHER]
+LEVELS = ("supply", "regulated", "full")
+
+
+def number(value):
+    text = str(value).strip().replace(",", ".")
+    if not re.fullmatch(r"[0-9]{1,14}(?:\.[0-9]{1,10})?", text):
+        raise ValueError("Invalid nonnegative decimal")
+    return D(text)
+
+
+def validate(p):
+    for key in PRICES + GRID + OTHER:
+        number(p[key])
+    for key in DATES:
+        if p.get(key):
+            if date.fromisoformat(p[key]).isoformat() != p[key]:
+                raise ValueError('Expected YYYY-MM-DD')
+    if p.get("valid_from") and p.get("valid_until") and p["valid_from"] > p["valid_until"]:
+        raise ValueError("Invalid validity")
+    if p["mode"] not in ("flat", "progressive", "threshold"):
+        raise ValueError("Unknown tier rule")
+    rates = [number(p["rate"])]
+    if p["mode"] != "flat":
+        if not number(p["threshold"]):
+            raise ValueError("Missing threshold")
+        rates.append(number(p["upper_rate"]))
+    if number(p["discount"]) > min(rates) or max(number(p[k]) for k in ("fee_pct", "vat_pct")) > 100:
+        raise ValueError("Invalid discount or percentage")
+
+
+def profiles(path):
+    if not path.exists():
+        return {}
+    result = {}
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream, delimiter=";")
+        if reader.fieldnames != FIELDS:
+            raise ValueError("Invalid CSV header")
+        for row in reader:
+            if None in row or None in row.values():
+                raise ValueError("Invalid CSV column count")
+            p = {k: v.strip() for k, v in row.items()}
+            key = p["id"]
+            if not re.fullmatch("[a-z0-9_-]+", key) or key in result or key == "manual":
+                raise ValueError("Invalid profile ID")
+            validate(p)
+            result[key] = p
+    return result
+
+
+def money(value):
+    return value.quantize(D(".01"), rounding=ROUND_HALF_UP)
+
+
+MOVEMENTS = ("deposit", "refund", "advance", "balance", "adjustment")
+STATEMENT = (*MOVEMENTS, "misc", "actual_payable", "segments", "kind", "vat_round", "band_round",
+             "changes", "grid_round")
+LOW_GRID = ("low_yko1", "low_yko2", "low_yko3")
+
+
+def signed(value):
+    raw = str(value).strip()
+    return -number(raw[1:]) if raw.startswith("-") else number(raw)
+
+
+def statement(p, values):
+    """Keep account movements separate from the cost of the selected period."""
+    values["energy_cost"] = values["energy"] + values["reduced"] + values["discount"]
+    if not p.get("end") or not p.get("reconcile"):
+        return
+    for key in MOVEMENTS:
+        parse = signed if key in ("balance", "adjustment") else number
+        values[key] = money(parse(p.get(key) or 0))
+    values["payable"] = (values["total"] + values["deposit"] - values["refund"]
+                         - values["advance"] + values["balance"] + values["adjustment"])
+    if p.get("actual_payable"):
+        values["payable_difference"] = values["payable"] - signed(p["actual_payable"])
+
+
+def segment_cost(rows, days, normal, low):
+    totals = [D(0)] * 5
+    for row in rows.strip().splitlines():
+        count, k, price, reduced, rate = map(number, row.split(";"))
+        if not count or count != int(count):
+            raise ValueError("Invalid days")
+        for i, value in enumerate((count, k, reduced, k * price, reduced * rate)):
+            totals[i] += value
+    if totals[:3] != [days, normal, low]:
+        raise ValueError("Inconsistent subperiods")
+    return money(totals[3]), money(totals[4])
+
+
+def bands(k, days, rounded):
+    first, limit = (D(i)*days/120 for i in (1600, 2000))
+    if rounded:
+        first, limit = (x.to_integral_value(rounding=ROUND_HALF_UP) for x in (first, limit))
+    return min(k, first), min(k, limit)-min(k, first), max(D(0), k-limit)
+
+
+class ChangeError(ValueError):
+    """Invalid effective date, field or value."""
+
+
+def rate_days(p, rates, start, end):
+    """Day-weight changes, keeping full precision until the charge is calculated."""
+    days = (end - start).days + 1
+    weighted = {key: value * days for key, value in rates.items()}
+    if not p.get("changes"):
+        return weighted
+    if not p.get("end"):
+        raise ChangeError
+    allowed = {"fixed"}
+    if p["mode"] == "flat" and not p.get("segments") and not p.get("windows") and p.get("scheme", "none") == "none":
+        allowed.update(("rate", "reduced_rate"))
+    if p["level"] != "supply":
+        allowed.update(("network", "capacity", "transmission", "etmear"))
+    if p["level"] == "full":
+        allowed.update(("excise", "municipal", "city", "tap", "ert"))
+    current = rates.copy()
+    last = start
+    try:
+        for index, row in enumerate(p["changes"].strip().splitlines()):
+            stamp, *items = row.split(";")
+            day = date.fromisoformat(stamp.strip())
+            if (not items or day.isoformat() != stamp.strip() or day < last
+                    or (index and day == last) or day > end):
+                raise ValueError
+            seen = set()
+            for item in items:
+                key, raw = item.split("=")
+                key = key.strip()
+                if key not in allowed or key in seen:
+                    raise ValueError
+                seen.add(key)
+                value = number(raw)
+                if key == "rate" and value < rates["discount"]:
+                    raise ValueError
+                weighted[key] += (value - current[key]) * ((end - day).days + 1)
+                current[key] = value
+            last = day
+    except ValueError as exc:
+        raise ChangeError from exc
+    return weighted
+
+
+def bill(p, start, end, total, reduced=0, *, supplied=None, yko=None, timed=None):
+    """Inclusive dates. Total includes the reduced-zone subset."""
+    validate(p)
+    k, low = number(total), number(reduced)
+    level = p["level"]
+    if level not in LEVELS or end < start or low > k:
+        raise ValueError("Invalid period or consumption")
+    if ((p.get("valid_from") and start < date.fromisoformat(p["valid_from"]))
+            or (p.get("valid_until") and end > date.fromisoformat(p["valid_until"]))):
+        raise ValueError("Outside contract")
+    n = D((end - start).days + 1)
+    v = {key: number(p[key]) for key in PRICES + GRID + OTHER}
+    weighted = rate_days(p, v, start, end)
+    normal = k - low if supplied is None else supplied
+    above = D(0)
+    if p["mode"] != "flat" and normal > v["threshold"]:
+        above = normal if p["mode"] == "threshold" else normal - v["threshold"]
+    eligible = normal
+    if p.get("discount_until") and v["discount"]:
+        cutoff = date.fromisoformat(p["discount_until"])
+        if start <= cutoff < end:
+            if not p.get("discount_kwh"):
+                raise ValueError("Missing eligible normal kWh")
+            eligible = number(p["discount_kwh"])
+            if eligible > normal:
+                raise ValueError("Excess eligible kWh")
+        elif cutoff < start:
+            eligible = D(0)
+    free = 0
+    if p.get("free_until"):
+        free = max(0, (min(end, date.fromisoformat(p["free_until"])) - start).days + 1)
+    out = {
+        "fixed": money(weighted["fixed"] / 30),
+        "energy": money(timed if timed is not None else (normal - above) * weighted["rate"] / n + above * v["upper_rate"]),
+        "reduced": money(low * weighted["reduced_rate"] / n),
+        "discount": -money(eligible * v["discount"]),
+        "service": money(v["service"] * n / 30),
+        "free_service": -money(v["service"] * free / 30),
+    }
+    if p.get("segments"):
+        if (not p.get("end") or supplied is not None or timed is not None
+                or p["mode"] != "flat" or v["discount"]):
+            raise ValueError("Incompatible subperiods")
+        out["energy"], out["reduced"] = segment_cost(p["segments"], n, normal, low)
+    out["supply"] = sum(out.values())
+    out["total"] = out["supply"]
+    if level == "supply":
+        return out
+    if low and (yko is not None or not all(p.get(key) not in (None, "") for key in LOW_GRID)):
+        raise ValueError("Reduced-zone rates required")
+    rounded = p.get("band_round") == "whole"
+    first, second, third = bands(k-low if yko is None else yko, n, rounded)
+    transmission = k*weighted["transmission"]/n
+    network = k*weighted["network"]/n
+    capacity = v["kva"]*weighted["capacity"]/365
+    grid = {
+        "transmission": money(transmission),
+        "network": money(network),
+        "capacity": money(capacity),
+        "yko1": money(first*v["yko1"]),
+        "yko2": money(second*v["yko2"]),
+        "yko3": money(third*v["yko3"]),
+        "etmear": money(k*weighted["etmear"]/n),
+    }
+    if low:
+        for key, quantity in zip(LOW_GRID, bands(low, n, rounded)):
+            grid[key] = money(quantity * number(p[key]))
+    if p.get("grid_round") == "combined":
+        raw = transmission + network + capacity
+        grid["grid_rounding"] = money(raw) - sum(grid[key] for key in ("transmission", "network", "capacity"))
+    out.update(grid)
+    out["regulated"] = sum(grid.values())
+    out["total"] += out["regulated"]
+    if level == "regulated":
+        return out
+    extra = {key: money(weighted[key]/365) for key in ("municipal", "city", "tap", "ert")}
+    extra["excise"] = money(k*weighted["excise"]/n)
+    taxable = out["total"] + extra["excise"]
+    extra["fee"] = money((taxable-grid["etmear"])*v["fee_pct"]/100)
+    extra["vat"] = (taxable*v["vat_pct"]/100).quantize(D(".01"), rounding=ROUND_HALF_UP if p.get("vat_round") == "nearest" else ROUND_DOWN)
+    if p.get("misc"):
+        extra["misc"] = money(signed(p["misc"]))
+    out.update(extra)
+    out["other"] = sum(extra.values())
+    out["total"] += out["other"]
+    return out

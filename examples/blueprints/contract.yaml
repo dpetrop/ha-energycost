@@ -1,0 +1,34 @@
+# version: 1
+# last_modified: 2026-12-29
+blueprint:
+  name: EnergyCost · Contract expiration V1
+  description: Select the total entity. The default action creates a local notification.
+  domain: automation
+  input:
+    source:
+      name: Source
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+    actions:
+      name: Actions
+      selector:
+        action: {}
+      default:
+        - action: persistent_notification.create
+          data:
+            title: EnergyCost · Contract expiration
+            message: "Contract ends on {{ state_attr(supply, 'contract_end') }}."
+triggers:
+  - trigger: time
+    at: "09:00:00"
+variables:
+  supply: !input source
+conditions:
+  - condition: template
+    value_template: >-
+      {% set expiry = as_datetime(state_attr(supply, 'contract_end'), none) %}
+      {{ expiry is not none and (expiry.date() - now().date()).days in [30, 7, 1, 0] }}
+actions: !input actions
+mode: single

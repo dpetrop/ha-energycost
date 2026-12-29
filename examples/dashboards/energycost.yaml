@@ -1,0 +1,31 @@
+# version: 1
+# last_modified: 2026-12-29
+title: EnergyCost V1
+views:
+  - title: Home
+    path: home
+    icon: mdi:home-lightning-bolt
+    cards:
+      - type: custom:energycost-summary
+        prefix: energycost
+        navigation_path: /energy-cost/bill
+      - type: custom:energycost-price
+        prefix: energycost
+      - type: custom:energycost-solar
+        prefix: energycost
+      - type: custom:energycost-usage
+        prefix: energycost
+  - title: Bill
+    path: bill
+    icon: mdi:receipt-text-outline
+    cards:
+      - type: custom:energycost-bill
+        prefix: energycost
+      - type: custom:energycost-summary
+        prefix: energycost
+      - type: entities
+        title: Budget
+        entities:
+          - number.energycost_monthly_budget
+          - binary_sensor.energycost_budget_exceeded
+          - binary_sensor.energycost_budget_at_risk

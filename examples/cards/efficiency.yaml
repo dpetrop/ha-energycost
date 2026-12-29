@@ -1,0 +1,10 @@
+# version: 1
+# last_modified: 2026-12-29
+type: custom:energycost-efficiency
+title: EV & heating V1
+prefix: energycost
+entities:
+  ev_cost: sensor.energycost_cost_ev
+  ev_output: sensor.distance_this_period
+  heat_cost: sensor.energycost_cost_heat_pump
+  heat_output: sensor.thermal_energy_this_period

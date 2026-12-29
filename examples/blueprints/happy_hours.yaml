@@ -1,0 +1,29 @@
+# version: 1
+# last_modified: 2026-12-29
+blueprint:
+  name: EnergyCost · Free supply starts V1
+  description: Select the free_energy_now entity. The default action creates a local notification.
+  domain: automation
+  input:
+    source:
+      name: Source
+      selector:
+        entity:
+          filter:
+            - domain: binary_sensor
+    actions:
+      name: Actions
+      selector:
+        action: {}
+      default:
+        - action: persistent_notification.create
+          data:
+            title: EnergyCost · Free supply starts
+            message: "The energy supply rate is now zero. Other charges may apply."
+triggers:
+  - trigger: state
+    entity_id: !input source
+    to: 'on'
+    from: 'off'
+actions: !input actions
+mode: single

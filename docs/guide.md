@@ -1,0 +1,112 @@
+# Configure EnergyCost
+
+- Document version: 4
+- Last modified: 2026-12-29
+
+[Installation](../README.md) · [Ελληνικά](guide.el.md)
+
+## Choose the main meter
+
+For a Shelly Pro 3EM, set up [Shelly](https://www.home-assistant.io/integrations/shelly/) through **Settings → Devices & services → Add integration → Shelly**. Open the device and find the cumulative imported energy for the entire supply. In **Developer tools → States** verify `device_class: energy`, `state_class: total_increasing` or `total`, and units Wh or kWh. Verify the direction against the meter before using solar data. Use the aggregate only once. A phase, instantaneous W value, returned energy or daily resetting counter cannot serve as the main reading.
+
+Example IDs are fictional. Similar sensors from Shelly 3EM, EM, Pro EM-50, Modbus or MQTT may work if they meet these requirements. The automated lab uses simulated readings. It does not certify individual hardware models.
+
+## Configure a supply
+
+Open **Settings → Devices & services → EnergyCost → Configure**. Dates are inclusive and use YYYY-MM-DD. For Greek time windows use Europe/Athens as the HA time zone.
+
+### Choose a workflow
+
+1. Under **Billing mode**, choose **live** for tracking or **closed** to check a bill.
+2. Without solar, choose **Solar setup → none**. Enable **Use time windows** for special hours such as free electricity. For a simple dual-zone bill, leave windows off and enter reduced kWh under **Supply**.
+3. With a kWh meter and **closed**, enter 1000 for **Opening meter reading** and 1300 for **Closing meter reading** to represent 300 kWh. A Wh meter would read 1000000 and 1300000 instead. In **live**, the sensor supplies the current reading.
+4. **Actual period cost €** is optional. Compare only supplier charges under **supply**. For **full**, use period costs before previous balances, advances or deposits. For a final comparison enable **Reconcile statement (closed period)** and enter **Actual payable ±€**.
+5. If rates changed and you know each interval’s consumption, enable **Guide me through subperiods**. Use **flat** with zero extra discount. In **Add a subperiod**, enter days, usage and the final rate per zone. For 30 days and 300 normal kWh, try 15 days with 120 kWh at €0.10/kWh and 15 with 180 at €0.14/kWh. Energy costs €37.20. Use **rebuild** at review to start over. Saving replaces previous subperiods.
+
+| Field | What to enter |
+|---|---|
+| CSV profile or current settings | Manual / Current keeps your saved rates. Select a CSV row to copy it. Numbered entries restore earlier rates. |
+| Cost scope | supply for supplier charges, regulated to add network charges, full to include taxes and local fees. |
+| Period start / Opening meter reading | Reading at the start of the first day in the main sensor's unit. Never use zero unless that was the reading. |
+| Period end / Closing meter reading | Shown only for closed periods. For a closed bill enter both, using the same meter unit. |
+| Actual period cost € | Optional for closed periods. Difference is estimated total minus this amount, before export credit. |
+| Expected billing end | Optional last day for a live bill forecast. Set a new start and opening when the next cycle begins. |
+
+**Worked example.** For a synthetic Shelly-style `sensor.grid_import` in Wh, readings of 1000000 and 1300000 yield 300 kWh. A rate of 0.12 with a 0.02 discount means 0.10 per normal kWh. Do not apply a discount twice.
+
+## Manual plans and CSV
+
+Copy [energycost.csv](../examples/energycost.csv) to `/config/energycost.csv`. Keep the header and column order, use UTF-8, semicolons and a decimal point or comma without thousands separators. Every numeric column needs a value. Zero is a real price. Do not enter it for unknown charges. Each row has a unique lowercase `id` with digits, underscores or hyphens allowed. Reserve `manual`. Reopen **Configure**, select the row and save to apply changes. Editing the file alone leaves active contracts unchanged.
+
+- `provider` and `plan` are labels. Optional `valid_from` and `valid_until` bound a single contract. Split periods crossing a contract change at an actual reading.
+- `rate`, `discount`, `upper_rate` and `reduced_rate` are €/kWh. With `flat` all normal usage has one rate. Above `threshold` kWh, `progressive` charges the higher band only on excess and `threshold` applies the second rate to all normal units. The limit covers the selected period. Reduced kWh must be included in total import. Live reduced-zone billing supports supply only.
+- `fixed` and `service` are prorated over 30 days. `free_until` waives service through that date. If `discount_until` falls inside the period, supply the eligible normal kWh separately.
+- `kva` is contracted power. `capacity` is €/kVA per 365 days. `transmission`, `network`, `yko1`–`yko3`, `etmear` and `excise` are €/kWh. The reference model scales YKO limits of 1600 and 2000 kWh over 120 days.
+- Enter percentages as 6 for 6%. The model excludes ETMEAR from the special fee base and by default truncates VAT to cents on supply, regulated charges and excise. Enter annual amounts for `municipal`, `city`, `tap` and `ert` in €/365 days. A bill amount for N days converts to an annual estimate by multiplying by 365/N. Verify every coefficient against your own contract.
+
+## Submeters and forecasts
+
+In **Submeters, one per line**, use child sensor, parent or main, and the opening reading in **kWh**, even for a Wh submeter.
+
+```text
+sensor.branch_energy;main;120
+sensor.charger_energy;sensor.branch_energy;25
+```
+
+Only immediate children are subtracted. For 600 kWh main, 360 kWh branch and 120 kWh charger usage, the exclusive amounts are 240, 240 and 120. Allocation by kWh uses energy after discounts for supply, adds variable regulated charges for variable, or splits the selected total for full. Check `allocation_issue` on the total when shares are unavailable.
+
+**Forecast method** uses average after one elapsed day or rolling and weighted after seven consecutive complete days. Weighted assigns weights 1 to 7, newest highest. The bill uses period dates. Monthly budget uses the calendar month. Both need a valid baseline. Local boundaries are retained for up to 400 days, without Recorder backfill. Missing midnight readings can leave calendar metrics unavailable. The summary pencil opens the monthly limit. Zero disables it.
+
+## Solar and timed supply
+
+Use **Solar setup** to choose none, pv, net_metering or net_billing. For solar, select different cumulative production and grid export meters. Enter opening kWh for live use or period kWh totals for closed bills. Without storage, self-use is production minus exports and site consumption is imports plus self-use.
+
+- Net metering offsets imports by exports and previous credit in kWh. Enter the next credit manually after checking your bill. Network charges use imports. The YKO basis defaults to import under [Article 10](https://ypen.gov.gr/wp-content/uploads/2024/09/FEK-5074B_05_09_2024-net-billing.pdf). Use site only for a matching [contract calculation](https://www.deddie.gr/el/support/sychnes-erotiseis-apantiseis-gia-tin-efarmogi-energeiakou-sympsifismou-apo-aftoparagogous/).
+- Net billing uses a manually supplied export rate or weighted average. Export value is separate. Net cost subtracts it from total. The budget tracks total before export credit.
+- **Time windows** accepts one row per interval. Enter day or wildcard, start, exclusive end, final €/kWh and measured kWh already in that window. For 100 kWh imported so far and 12 in a free window, enter 100 in **Total import since period start when entering windows** and `*;13:00;16:00;0;12` in the window field. An exact date overrides the daily pattern. Split overnight rules at 24:00. Use quarter-hour boundaries. Only the supply rate becomes zero.
+
+## Cards and optional alerts
+
+Use the [custom dashboard](../examples/dashboards/energycost.yaml) or [native dashboard](../examples/dashboards/native.yaml) in a new dashboard through **Edit dashboard → Raw configuration editor**. Change prefixes, entity IDs and the details path. Remove unsupported panels. Cards can also be added individually via **Add card → Manual**. Available suffixes after `custom:energycost-` are summary, bill, usage, solar, price and efficiency. The [efficiency example](../examples/cards/efficiency.yaml) needs period costs in EUR, distance in km and thermal output in kWh for the same period. It reports €/100 km and €/thermal kWh.
+
+Copy [blueprints](../examples/blueprints) to `/config/blueprints/automation/energycost/` and restart. In **Settings → Automations & scenes → Blueprints → Create automation**, select budget_exceeded or budget_at_risk for budget, free_energy_now for happy_hours, data_quality for quality, and total for contract. Alerts are opt-in. The default action is a local notification. Contract reminders run at 09:00 on days 30, 7, 1 and 0 before expiry.
+
+## Limitations
+
+- Check `issue` on total, sensor units and the opening date if data is unavailable. For reset, confirm the new meter reading and start a fresh period. A missing CSV or invalid header leaves manual entry available.
+- Timed import requires flat pricing with no extra discount, no reduced-zone input and no net metering. Crossing a boundary splits usage by elapsed time. After a gap over 15 minutes with changed usage, re-enter measured totals. Stale source data may remain undetectable.
+- Advanced pricing can show `forecast_needs_profile`. Future euro estimates are withheld when a time or generation profile is missing. Batteries, virtual settlement and market-interval export compensation are outside this model.
+- No automatic tariff updates. All examples are synthetic estimates. Check actual billing days, fees, exemptions, rounding and rates before relying on a comparison.
+
+## Reconcile a closed statement
+
+Open **Settings → Devices & services → Integrations → EnergyCost → Configure**. Enter both dates and readings. Enable **Reconcile statement (closed period)**. Use `full` for a complete bill. Other levels include only selected charges and entered movements.
+
+- `energy_cost` covers both energy zones after discounts. `total` covers selected period charges and is compared with **Actual period cost €**.
+- `payable` adds the deposit, previous balance and other movements to `total`, then deducts refunds and advances. Use negative credits in ± fields. **Actual payable ±€** is only used for the estimated minus actual difference. Enter each item once. Export credit is not deducted automatically.
+- **Statement type** labels an estimate, settlement or final statement. At a supplier change, close at the handover reading and enter movements manually. **Other period charges ±€ after tax** leaves the taxable base unchanged.
+- Enter all three reduced YKO rates for dual-zone regulated charges. Limits apply separately per zone over the entire period. Select `whole` for prorated limits rounded to whole kWh and `nearest` for VAT rounded to cents.
+- **Subperiods** takes days, normal kWh, final rate, reduced kWh and final rate in €/kWh. Rows replace both energy rates and must match total days and usage per zone. Use `flat` without additional discounts, PV or timed pricing. Use Dated rate changes for fixed and network rates.
+
+Synthetic 30-day example with 300 kWh including 60 reduced kWh. Variable energy costs €31.80.
+
+```text
+15;120;0.10;30;0.05
+15;120;0.14;30;0.05
+```
+
+## Rate changes within a period
+
+Enable **Reconcile statement (closed period)** and enter the initial rates in the preceding steps. In **Dated rate changes**, enter one row per effective date in ascending order within the period. Each value takes effect at the start of that day and persists until replaced. Synthetic example for November 1–30 with an initial €3 fixed fee per 30 days.
+
+```text
+2026-11-11;network=0.004;capacity=10
+2026-11-16;fixed=9
+```
+
+The fixed fee is €6 with 15 days at each rate. Network charges use 10 days at the original rates and 20 at the new rates. Daily weighting assumes uniform usage. Prefer **Subperiods** when measured usage by energy rate is available. Network charges still use daily weighting. Rates are entered offline.
+
+- All levels accept `fixed`. The keys `rate` and `reduced_rate` require `flat` without **Subperiods**, solar or time windows.
+- Regulated charges add `transmission`, `network`, `capacity` and `etmear`. The `full` level adds `excise`, `municipal`, `city`, `tap` and `ert`. Use the original fields’ units.
+- **Transmission and network rounding** defaults to `lines`. The `combined` option rounds transmission, network and capacity together. The `grid_rounding` sensor shows the difference already included in regulated charges. Match the method used on your statement.
+- In **Review before saving**, a dash indicates missing actual payable. Select `edit` to revise the statement or `save` to apply it. Changes apply only to this closed period.
