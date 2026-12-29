@@ -6,7 +6,7 @@
 
 [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-- Document version: 6
+- Document version: 7
 - Last modified: 2026-12-29
 
 Estimate the cost of electricity in Greece from a cumulative import meter. Choose a billing period, see each charge, set a monthly budget and compare the estimate with a supplier bill. One configuration entry represents one supply.
@@ -21,7 +21,7 @@ Minimum supported Home Assistant version 2026.3.0. Clean setup tested on 2026.3.
 
 Use `https://github.com/dpetrop/ha-energycost`. Choose one installation method.
 
-- **Marketplace → Browse → Add from link** (Home Assistant 2026.12.3). Read the community warning and use **Connect GitHub** if prompted. Paste the URL, choose **Integration** if asked and select **Install**. Continue at step 2 below.
+- **Marketplace → Browse → Add from link** (Home Assistant 2026.12.3). Read the community warning. Paste the URL in **GitHub link** and select **Add**. If prompted, complete **Connect GitHub → Continue** and return to Marketplace. Choose **Integration** if asked and select **Install**. Continue at step 2 below.
 - For a separate HACS installation, open **HACS → ⋮ → Custom repositories**. Paste the URL, choose **Integration → Add**, then open EnergyCost and select **Download**. Continue at step 2. [HACS instructions](https://www.hacs.xyz/docs/faq/custom_repositories/)
 
 ## Manual installation and first setup
@@ -31,8 +31,6 @@ Use `https://github.com/dpetrop/ha-energycost`. Choose one installation method.
 3. Choose a cumulative grid import sensor in Wh or kWh. Enter a name such as `EnergyCost` and the supply rate in €/kWh.
 4. Open **Configure → Plan source → Manual / Current**. Choose the period and scope. Under **Supply**, enter the optional provider and plan name, then complete the charges. No CSV is needed. The initial entry alone exposes only a basic rate.
 5. Check **Developer tools → States** for the sensor ending in `_total`. Use the part between `sensor.` and `_total` as the card prefix.
-
-
 
 ## Check the first result
 
