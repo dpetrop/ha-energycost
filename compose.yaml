@@ -1,0 +1,10 @@
+services:
+  ha:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    ports:
+      - "127.0.0.1:18123:8123"
+    volumes:
+      - ./local/ha:/config
+      - ./custom_components:/config/custom_components:ro
+    environment:
+      TZ: Europe/Athens

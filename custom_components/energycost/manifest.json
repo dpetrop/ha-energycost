@@ -1,0 +1,13 @@
+{
+  "domain": "energycost",
+  "name": "EnergyCost",
+  "codeowners": [
+    "@dpetrop"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/dpetrop/ha-energycost",
+  "integration_type": "helper",
+  "iot_class": "calculated",
+  "version": "0.1.0",
+  "requirements": []
+}

@@ -1,0 +1,20 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Manual supply rate",
+        "data": {
+          "name": "Supply name",
+          "meter": "Grid import meter",
+          "rate": "Supply rate (€/kWh)"
+        }
+      }
+    },
+    "error": {
+      "invalid_meter": "Choose a cumulative Wh or kWh meter."
+    },
+    "abort": {
+      "already_configured": "Meter already configured."
+    }
+  }
+}
