@@ -1,0 +1,114 @@
+# EnergyCost · Visual setup guide
+
+- Document version: 1
+- Last modified: 2026-12-29
+
+[Ελληνικά](wizard.el.md) · [Detailed settings](guide.md) · [HA Green example](green.md)
+
+The screenshots show Home Assistant in Docker with synthetic data. Prices are illustrative.
+
+Follow the ten steps to check a dual-zone bill. For ongoing monitoring, time windows or solar, see the alternative paths below. Click any screenshot for the full-size view.
+
+### 1. Add the supply
+
+Open **Settings → Devices & services → Add integration → EnergyCost**. Choose a cumulative grid import sensor in Wh or kWh. Enter a name and a supply rate, then select **Submit**. Open **Configure** on the entry to continue.
+
+[![Add the supply](images/wizard/en/user.png)](images/wizard/en/user.png)
+
+### 2. Choose a workflow
+
+For this example choose **closed**, **Manual / Current**, **full** and **none**. Leave **Use time windows** off. For ongoing monitoring select **live** instead. **supply** stops at supplier charges and **regulated** includes network charges.
+
+[![Choose a workflow](images/wizard/en/init.png)](images/wizard/en/init.png)
+
+### 3. Enter the readings
+
+Use **1–30 November 2026**. Opening 1,000 and closing 1,300 on the same kWh meter give 300 kWh. **Actual period cost** is the optional comparison amount (€35.40), before account movements. Enable both checkboxes for reconciliation with guided subperiods.
+
+[![Enter the readings](images/wizard/en/closed.png)](images/wizard/en/closed.png)
+
+### 4. Enter supply prices
+
+Choose **flat**, €0.12/kWh, a €3 fixed fee, €0.05/kWh reduced rate and 60 reduced kWh already included in the 300. Set the discount and service fee to zero. The guided intervals will replace the energy rates.
+
+[![Enter supply prices](images/wizard/en/prices.png)](images/wizard/en/prices.png)
+
+### 5. Regulated charges
+
+Shown for **regulated** and **full**. Use your bill for contracted power, transmission, distribution, capacity, YKO and ETMEAR. Only the exercise uses zeros here.
+
+[![Regulated charges](images/wizard/en/grid.png)](images/wizard/en/grid.png)
+
+### 6. Taxes and local fees
+
+Only **full** includes this screen. Enter percentages as whole percentages and local charges as annual amounts. Leave these fields at zero to reproduce the example.
+
+[![Taxes and local fees](images/wizard/en/other.png)](images/wizard/en/other.png)
+
+### 7. First interval
+
+Enter 15 days, 120 normal kWh at €0.10 and 30 reduced kWh at €0.05. Use final rates after discounts.
+
+[![First interval](images/wizard/en/segment.png)](images/wizard/en/segment.png)
+
+### 8. Finish the period
+
+Check the remaining quantities before submitting. Use 15 days, 120 normal kWh at €0.14 and 30 reduced kWh at €0.05. The two intervals give €31.80 of energy charges.
+
+[![Finish the period](images/wizard/en/segment-end.png)](images/wizard/en/segment-end.png)
+
+### 9. Reconcile the statement
+
+Use reduced YKO rates of 0.01, 0.02 and 0.03. Only the first band applies here. Add a €10 deposit, €5 advance and −€1 previous balance. Enter €39.40 as **Actual payable**. Enter each item once.
+
+[![Reconcile the statement](images/wizard/en/statement.png)](images/wizard/en/statement.png)
+
+### 10. Check the result
+
+Energy €31.80 + fixed €3 + YKO €0.60 = **€35.40**. After movements the payable is **€39.40** and the difference is zero. Choose **edit** to correct movements, **rebuild** to redo intervals or **save → Submit** to finish.
+
+[![Check the result](images/wizard/en/review.png)](images/wizard/en/review.png)
+
+## Alternative paths
+
+### Ongoing monitoring
+
+Select **live** at the start. Enter the initial date and cumulative reading. The sensor supplies the current reading. The expected end date and submeters are optional. Continue with the same supply and charge screens.
+
+[![Ongoing monitoring](images/wizard/en/live.png)](images/wizard/en/live.png)
+
+### Enter intervals as text
+
+Enable **Reconcile statement** and leave **Guide me through subperiods** off. Each row gives days, normal kWh, normal rate, reduced kWh and reduced rate. Use either this method or the guided steps.
+
+[![Enter intervals as text](images/wizard/en/manual.png)](images/wizard/en/manual.png)
+
+### Free hours without solar
+
+Choose **Solar setup → none** and enable **Use time windows**. Here 12 of 100 imported kWh fall in a free daily window from 13:00 to 16:00. Use the actual measured totals. This affects the energy rate only.
+
+[![Free hours without solar](images/wizard/en/windows.png)](images/wizard/en/windows.png)
+
+### Solar generation
+
+For **live → pv** select distinct generation and export sensors. Enter their opening readings in kWh. This mode tracks production and self-use.
+
+[![Solar generation](images/wizard/en/solar.png)](images/wizard/en/solar.png)
+
+### Solar on a closed bill
+
+For **closed → pv** enter totals for the period. Generation of 180 kWh and exports of 60 kWh give 120 kWh of self-use without battery flows.
+
+[![Solar on a closed bill](images/wizard/en/solar-closed.png)](images/wizard/en/solar-closed.png)
+
+### Net metering
+
+Choose **net_metering**. Enter any previous energy credit in kWh and check the YKO basis against your contract. Leave time windows off.
+
+[![Net metering](images/wizard/en/metering.png)](images/wizard/en/metering.png)
+
+### Net billing
+
+Choose **net_billing** and specify the compensation per exported kWh. The export value is reported separately. Avoid entering the same credit twice.
+
+[![Net billing](images/wizard/en/billing.png)](images/wizard/en/billing.png)

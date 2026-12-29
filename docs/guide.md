@@ -1,9 +1,11 @@
 # Configure EnergyCost
 
-- Document version: 4
+- Document version: 5
 - Last modified: 2026-12-29
 
 [Installation](../README.md) · [Ελληνικά](guide.el.md)
+
+[Visual setup guide](wizard.md) · [HA Green example](green.md)
 
 ## Choose the main meter
 

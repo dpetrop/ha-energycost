@@ -2,7 +2,9 @@
 
 [English](README.md) · [Οδηγός παραμετροποίησης](docs/guide.el.md) · [Παράδειγμα dashboard](examples/dashboards/energycost.yaml)
 
-- Document version: 2
+[Οδηγός με εικόνες](docs/wizard.el.md) · [Παράδειγμα HA Green](docs/green.el.md)
+
+- Document version: 3
 - Last modified: 2026-12-29
 
 Υπολόγισε το κόστος ηλεκτρικού ρεύματος στην Ελλάδα από έναν αθροιστικό μετρητή εισαγωγής. Δες κάθε χρέωση, όρισε μηνιαίο προϋπολογισμό και σύγκρινε την εκτίμηση με τον λογαριασμό σου. Κάθε καταχώριση αντιστοιχεί σε μία παροχή.

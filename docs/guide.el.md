@@ -1,9 +1,11 @@
 # Ρύθμιση του EnergyCost
 
-- Document version: 4
+- Document version: 5
 - Last modified: 2026-12-29
 
 [Εγκατάσταση](../README.el.md) · [English](guide.md)
+
+[Οδηγός με εικόνες](wizard.el.md) · [Παράδειγμα HA Green](green.el.md)
 
 ## Επιλογή κύριου μετρητή
 

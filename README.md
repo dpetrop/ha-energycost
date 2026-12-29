@@ -2,7 +2,9 @@
 
 [Ελληνικά](README.el.md) · [Configuration guide](docs/guide.md) · [Example dashboard](examples/dashboards/energycost.yaml)
 
-- Document version: 3
+[Visual setup guide](docs/wizard.md) · [HA Green example](docs/green.md)
+
+- Document version: 4
 - Last modified: 2026-12-29
 
 Estimate the cost of electricity in Greece from a cumulative import meter. Choose a billing period, see each charge, set a monthly budget and compare the estimate with a supplier bill. One configuration entry represents one supply.
