@@ -1,19 +1,23 @@
 # Configure EnergyCost
 
-- Document version: 10
+**EnergyCost 1.3.0** · [Meters and later changes](meters.md) · [DEI walkthroughs](dei.md)
+
+First-time **Configure** opens the wizard directly. For an existing supply select **Edit plan and billing settings** first to reopen the full wizard. In 1.2.1 use **Billing mode → monthly** for rate changes and enter submeters as text.
+
+- Document version: 12
 - Last modified: 2026-12-30
 
 ## Monthly rates and billing cycles
 
-See [the new forms](wizard.md#ongoing-monitoring). Open **Plan source, solar and time windows** for CSV or solar, **Cycle details, forecast and history** for cycle settings, and **Tiered pricing** for threshold plans. **Discounts, services and contract dates** contains additional terms. Existing populated fields keep their values when collapsed.
+See [the new forms](wizard.md#ongoing-monitoring). Open **Plan source** for the local catalog or CSV, **Solar and time windows** for solar, **Cycle details, forecast and history** for cycle settings, and **Tiered pricing** for threshold plans. **Discounts, services and contract dates** contains additional terms. Existing populated fields keep their values when collapsed.
 
 1. Open **Settings → Devices & services → EnergyCost → Configure → live**. Select **Billing cycle → automatic**. Leave **Last billing day** blank for calendar months. If the consumption period ends on the 22nd, enter **22**. Check the last day of consumption on the bill. The issue date and payment deadline can differ. The setting is independent of **Prices change monthly**.
-2. Enter **Period start** and the cumulative **Opening meter reading** for that day. For 23 November through 22 December 2026, enter 23 November if this is the current bill. The next cycle starts on 23 December and closes on 22 January. For a day beyond the month length, billing closes on the last day. For a partial first bill start today with today's reading. A new setup with monthly rates or calendar tiers needs a baseline within the current calendar month too. Fixed pricing can start in the preceding month within the open cycle. Choose **deddie** or **meter** for dual zones. For solar, hourly windows, submeters or fixed reduced quantities use **manual** with no closing day, monthly updates or calendar tiers. Existing **custom** entries retain their original start day until you switch to **automatic**. Only **manual** uses **Expected billing end**.
+2. Enter **Period start** and the cumulative **Opening meter reading** for that day. For 23 November through 22 December 2026, enter 23 November if this is the current bill. The next cycle starts on 23 December and closes on 22 January. For a day beyond the month length, billing closes on the last day. For a partial first bill start today with today's reading. A new setup with monthly rates or calendar tiers needs a baseline within the current calendar month too. Fixed pricing can start in the preceding month within the open cycle. Choose **deddie** or **meter** for dual zones. For solar, hourly windows or fixed reduced quantities use **manual** with no closing day, monthly updates or calendar tiers. Existing **custom** entries retain their original start day until you switch to **automatic**. Only **manual** uses **Expected billing end**.
 3. For variable plans enable **Prices change monthly** and enter final prices with **Discount** set to 0. Leave monthly changes off for fixed plans. **Tier threshold basis** supports **period** for one limit across the bill, **calendar** for a fresh limit each month, and **days30** for a limit proportional to billing days. For Γ1/Γ1Ν with 200 kWh per 30 days choose **threshold**, **days30** and 200. Over 45 days, 300 normal kWh exactly meets the limit. The current tier is provisional until closing.
-4. Use **Configure → Billing mode → monthly**. Choose a month, check rates, fixed fee and limit, select **Confirm these rates** and press **Submit**. You can schedule next month early. If paying late changes the price, open **On time payment and late rates** and complete every **Late** field including unchanged fees. The **On time payment** switch selects between both sets for the current month. It is unavailable without alternate prices.
+4. Use **Configure → Change monthly rates**. Choose a month, check rates, fixed fee and limit, select **Confirm these rates** and press **Submit**. You can schedule next month early. If paying late changes the price, open **On time payment and late rates** and complete every **Late** field including unchanged fees. The **On time payment** switch selects between both sets for the current month. It is unavailable without alternate prices.
 5. Add **Rate status** to your dashboard. **previous** uses the last entered prices with an `estimated_rates` warning. **average** needs the preceding three confirmed months and keeps the latest threshold. With insufficient data or **unavailable**, `missing_rates` leaves kWh visible and withholds costs. Use **monthly** to enter confirmed prices manually. No online retrieval is performed.
 6. At Greek midnight the integration uses the last available sample of the previous day, allowing at most ten minutes between checks. This is a boundary estimate. If `missing_boundary` appears, enter a new start and matching readings. Missing kWh are never guessed. Forecasts preserve measured quantities and project only remaining usage, split by time at month boundaries. Missing future rates can withhold the cost forecast.
-7. Automatic cycles keep bills locally for six months by default (**Bill history in months**, 1–60). Use **Configure → Billing mode → history** to enter an actual amount for the same scope. The latest difference on **Rate status** is estimate minus actual. To correct a closed period in **monthly**, select the month with dates in parentheses. The original estimate is retained. As an administrator open **Developer tools → Actions → EnergyCost: Export history**, select the supply and press **Perform action**. Copy the `csv` response. Each row represents a price interval, with bill totals only on the first row per bill. Retention covers the local bill archive independently of Recorder and backups.
+7. Automatic cycles keep bills locally for six months by default (**Bill history in months**, 1–60). Use **Configure → Compare a previous bill** to enter an actual amount for the same scope. The latest difference on **Rate status** is estimate minus actual. To correct a closed period in **monthly**, select the month with dates in parentheses. The original estimate is retained. As an administrator open **Developer tools → Actions → EnergyCost: Export history**, select the supply and press **Perform action**. Copy the `csv` response. Each row represents a price interval, with bill totals only on the first row per bill. Retention covers the local bill archive independently of Recorder and backups.
 
 [Installation](../README.md) · [Ελληνικά](guide.el.md)
 
@@ -77,7 +81,7 @@ Copy [energycost.csv](../examples/energycost.csv) to `/config/energycost.csv`. K
 
 ## Submeters and forecasts
 
-In **Submeters, one per line**, use child sensor, parent or main, and the opening reading in **kWh**, even for a Wh submeter.
+Use **Configure → Manage submeters** for guided setup. Text input is also available. In **Submeters, one per line**, use child sensor, parent or main, and the opening reading in **kWh**, even for a Wh submeter.
 
 ```text
 sensor.branch_energy;main;120

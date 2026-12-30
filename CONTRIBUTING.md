@@ -1,7 +1,7 @@
 # Contributing to EnergyCost
 
-- Document version: 1
-- Last modified: 2026-12-29
+- Document version: 2
+- Last modified: 2026-12-30
 
 Contributions in English or Greek are welcome. Οι αναφορές και οι προτάσεις στα ελληνικά είναι ευπρόσδεκτες.
 
@@ -32,3 +32,9 @@ python -m unittest discover -s tests
 Use a disposable Home Assistant instance for setup, upgrade and UI changes. Confirm that existing supplies still load and compare the example in the README. Check the staged diff for identifiers and private files before committing.
 
 Open a pull request against `develop`. Describe the behavior, include your test results and note any compatibility impact. Avoid changes to unrelated tariffs or automatic data retrieval.
+
+## Local catalog / Τοπικός κατάλογος
+
+Edit `custom_components/energycost/catalog.json`. Include the dated public supplier document, eligibility, month for variable tariffs, final rates, fee and tier basis. Keep IDs stable, increment revision for corrections and use new IDs for new months or editions. Run `tests/test_presets.py` with the full suite. Exclude customer bills and personal data.
+
+Για κάθε έκδοση ή μήνα πρόσθεσε νέο ID, επίσημη πηγή, προϋποθέσεις και τελικές τιμές. Στις διορθώσεις αύξησε το revision. Κράτησε λογαριασμούς και στοιχεία πελατών εκτός Git. Ο κατάλογος είναι τοπικός και δεν καλύπτει δυναμικά πορτοκαλί τιμολόγια.

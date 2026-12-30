@@ -24,7 +24,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
     p = entry.options
     meter = entry.data["meter"]
     rate = Metric(entry, "supply_rate", "EUR/kWh")
-    rate.set_value(Decimal(str(p.get("rate", entry.data["rate"])).replace(",", ".")))
+    raw_rate = p.get("rate", entry.data.get("rate"))
+    rate.set_value(Decimal(str(raw_rate).replace(",", ".")) if raw_rate is not None else None)
     rate._attr_extra_state_attributes = {"meter": meter, "source": p.get("source", "manual"),
                                          "contract": p.get("contract_name", "")}
     if not p:

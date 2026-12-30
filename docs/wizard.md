@@ -1,6 +1,10 @@
 # EnergyCost · Visual setup guide
 
-- Document version: 7
+**EnergyCost 1.3.0** · [Meters and later changes](meters.md) · [DEI walkthroughs](dei.md)
+
+First-time **Configure** opens the wizard directly. For an existing supply select **Edit plan and billing settings** first to reopen the full wizard. In 1.2.1 use **Billing mode → monthly** for rate changes and enter submeters as text.
+
+- Document version: 9
 - Last modified: 2026-12-30
 
 **Tracking a meter?** Start with [live settings](#ongoing-monitoring). The numbered example checks a finished bill. To update a price, jump to [monthly prices](#monthly-prices).
@@ -13,13 +17,13 @@ Follow the ten steps to check a dual-zone bill. For ongoing monitoring, time win
 
 ### 1. Add the supply
 
-Open **Settings → Devices & services → Add integration → EnergyCost**. Choose a cumulative grid import sensor in Wh or kWh. Enter a name and a supply rate, then select **Submit**. Open **Configure** on the entry to continue.
+Open **Settings → Devices & services → Add integration → EnergyCost**. Choose a cumulative grid import sensor in Wh or kWh. Enter a name and optionally a supply rate, then select **Submit**. Open **Configure** on the entry to continue.
 
 [![Add the supply](images/wizard/en/user.png)](images/wizard/en/user.png)
 
 ### 2. Choose a workflow
 
-Open **Plan source, solar and time windows** to choose a CSV, solar setup or hourly offer. Otherwise leave the section closed. **monthly** appears only after enabling monthly prices. If a local catalog exists you can select a row and edit it. For this example choose **closed**, **Manual / Current**, **full** and **none**. Leave **Use time windows** off. For ongoing monitoring select **live** instead. **supply** stops at supplier charges and **regulated** includes network charges.
+**Plan source** is always visible. Open **Solar and time windows** for solar or special hours. For this example choose **closed**, **Manual / Current**, **full** and **none**. Leave **Use time windows** off. For ongoing monitoring select **live** instead. **supply** stops at supplier charges and **regulated** includes network charges.
 
 [![Choose a workflow](images/wizard/en/init.png)](images/wizard/en/init.png)
 
@@ -79,7 +83,7 @@ Choose **Configure → live → full**. For a standard dual-zone plan leave the 
 
 [![Ongoing monitoring](images/wizard/en/live.png)](images/wizard/en/live.png)
 
-Open **Cycle details, forecast and history** for the manual forecast end or history retention. Keep **previous** to flag estimated prices when a new price is missing. **Submeters and cost allocation** requires a manual cycle without monthly prices.
+Open **Cycle details, forecast and history** for the manual forecast end or history retention. Keep **previous** to flag estimated prices when a new price is missing. Use **Configure → Manage submeters** even with automatic cycles.
 
 ![Cycle details](images/wizard/en/timing.png)
 
@@ -113,7 +117,7 @@ Choose **live → full**, **none** and leave **Use time windows** off. Under **A
 
 ### Monthly prices
 
-After completing setup, open **Configure → Billing mode → monthly → Submit**. Select the current or next month. Only select a dated closed period if correcting it.
+After completing setup, open **Configure → Change monthly rates**. Select the current or next month. Only select a dated closed period if correcting it.
 
 ![Choose a month](images/wizard/en/monthly.png)
 

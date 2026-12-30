@@ -1,12 +1,16 @@
 # EnergyCost for Home Assistant
 
+**EnergyCost 1.3.0** · [Meters and later changes](docs/meters.md) · [DEI walkthroughs](docs/dei.md)
+
+First-time **Configure** opens the wizard directly. For an existing supply select **Edit plan and billing settings** first to reopen the full wizard. In 1.2.1 use **Billing mode → monthly** for rate changes and enter submeters as text.
+
 [Ελληνικά](README.el.md) · [Configuration guide](docs/guide.md) · [Example dashboard](examples/dashboards/energycost.yaml)
 
 [Visual setup guide](docs/wizard.md) · [HA Green example](docs/green.md)
 
 [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-- Document version: 10
+- Document version: 12
 - Last modified: 2026-12-30
 
 **Billing day** · Leave it blank for calendar months or [enter 22 for a bill closing on the 22nd](docs/wizard.md#a-bill-ending-on-the-22nd).
@@ -34,8 +38,8 @@ Use `https://github.com/dpetrop/ha-energycost`. Choose one installation method.
 
 1. Copy the entire [energycost directory](custom_components/energycost) to `/config/custom_components/energycost`. Check that `manifest.json` is directly inside it. Keep your local configuration outside that directory.
 2. Restart Home Assistant. Open **Settings → Devices & services → Add integration → EnergyCost**.
-3. Choose a cumulative grid import sensor in Wh or kWh. Enter a name such as `EnergyCost` and the supply rate in €/kWh.
-4. Open **Configure → Plan source → Manual / Current**. Choose the period and scope. Under **Supply**, enter the optional provider and plan name, then complete the charges. No CSV is needed. The initial entry alone exposes only a basic rate.
+3. Choose a cumulative grid import sensor in Wh or kWh. Enter a name such as `EnergyCost` and optionally the supply rate in €/kWh.
+4. Open **Configure → Plan source → Manual / Current**. Choose the period and scope. Under **Supply**, enter the optional provider and plan name, then complete the charges. No CSV is needed. Alternatively choose **Local catalog** to load a template.
 5. Check **Developer tools → States** for the sensor ending in `_total`. Use the part between `sensor.` and `_total` as the card prefix.
 
 ## Check the first result

@@ -1,7 +1,11 @@
 # Installation example · Home Assistant Green
 
-- Document version: 3
-- Last modified: 2026-12-29
+**EnergyCost 1.3.0** · [Meters and later changes](meters.md) · [DEI walkthroughs](dei.md)
+
+First-time **Configure** opens the wizard directly. For an existing supply select **Edit plan and billing settings** first to reopen the full wizard. In 1.2.1 use **Billing mode → monthly** for rate changes and enter submeters as text.
+
+- Document version: 5
+- Last modified: 2026-12-30
 
 [Ελληνικά](green.el.md) · [Visual setup guide](wizard.md) · [Settings](guide.md)
 
@@ -69,7 +73,7 @@ Over one period assume 600 kWh at the main meter, 420 at the apartment, 90 for c
 
 **Storage** represents the residual, including any meter differences or losses. EnergyCost labels this as unallocated consumption.
 
-To reproduce the hierarchy under **live → Submeters, one per line**, replace these fictional sensor names and opening readings with your own. The numbers below are cumulative readings in kWh at the start of the period.
+Use **Configure → Manage submeters** for guided setup. Text input is also available. To reproduce the hierarchy under **live → Submeters, one per line**, replace these fictional sensor names and opening readings with your own. The numbers below are cumulative readings in kWh at the start of the period.
 
 ```text
 sensor.example_flat;main;1200
@@ -88,3 +92,7 @@ sensor.example_heat;sensor.example_flat;300
 | [Navbar Card](https://github.com/joseluis9595/lovelace-navbar-card) | Energy, Home | Navigation between views |
 
 These cards surround the locally developed `modern-energy` card in the original dashboard. EnergyCost ships its own cards and does not require these extras. See the [ready-to-use dashboard](../examples/dashboards/energycost.yaml) or the [native card alternative](../examples/dashboards/native.yaml).
+
+## Keeping an existing card
+
+Installing EnergyCost does not automatically connect a custom card. Test a copy with [your contract edition](dei.md). Keep Recorder for historical ranges, mileage and heating efficiency. Use `energy_month`, `month_cost` and `forecast_month_cost` for calendar months. For a 23rd–22nd bill use `consumption`, `total` and `forecast_bill`. Never mix bill-period line items with a calendar total. Monthly results require a month-start reading. EnergyCost does not backfill from Recorder. The private card adaptation is outside the distribution.

@@ -1,12 +1,16 @@
 # EnergyCost για Home Assistant
 
+**EnergyCost 1.3.0** · [Μετρητές και αλλαγές μετά την εγκατάσταση](docs/meters.el.md) · [ΔΕΗ βήμα προς βήμα](docs/dei.el.md)
+
+Στην πρώτη ρύθμιση το **Configure** ανοίγει απευθείας τον οδηγό. Για υπάρχουσα παροχή επίλεξε πρώτα **Edit plan and billing settings** για τον πλήρη οδηγό. Στην 1.2.1 οι μηνιαίες αλλαγές γίνονται από **Billing mode → monthly** και οι υπομετρητές καταχωρίζονται ως κείμενο.
+
 [English](README.md) · [Οδηγός παραμετροποίησης](docs/guide.el.md) · [Παράδειγμα dashboard](examples/dashboards/energycost.yaml)
 
 [Οδηγός με εικόνες](docs/wizard.el.md) · [Παράδειγμα HA Green](docs/green.el.md)
 
 [Αλλαγές](CHANGELOG.md) · [Συνεισφορά](CONTRIBUTING.md) · [Ασφάλεια](SECURITY.md)
 
-- Document version: 9
+- Document version: 11
 - Last modified: 2026-12-30
 
 **Περίοδος χρέωσης** · Άφησε την ημέρα κενή για ημερολογιακό μήνα ή [βάλε 22 για περίοδο που κλείνει στις 22](docs/wizard.el.md#λογαριασμός-που-κλείνει-στις-22).
@@ -34,8 +38,8 @@
 
 1. Αντέγραψε ολόκληρο τον [φάκελο energycost](custom_components/energycost) στο `/config/custom_components/energycost`. Το `manifest.json` πρέπει να βρίσκεται απευθείας μέσα σε αυτόν. Κράτησε τα προσωπικά αρχεία εκτός του φακέλου.
 2. Μετά από επανεκκίνηση του Home Assistant άνοιξε **Settings → Devices & services → Add integration → EnergyCost**.
-3. Επίλεξε αθροιστικό αισθητήρα εισαγωγής από το δίκτυο σε Wh ή kWh. Συμπλήρωσε όνομα, π.χ. `EnergyCost`, και τιμή προμήθειας σε €/kWh.
-4. Άνοιξε **Configure → Plan source → Manual / Current**. Διάλεξε περίοδο και επίπεδο χρεώσεων. Στο **Supply** βάλε προαιρετικά πάροχο και πρόγραμμα και συμπλήρωσε τις χρεώσεις. Δεν χρειάζεσαι CSV. Η αρχική προσθήκη από μόνη της εμφανίζει μόνο τη βασική τιμή.
+3. Επίλεξε αθροιστικό αισθητήρα εισαγωγής από το δίκτυο σε Wh ή kWh. Συμπλήρωσε όνομα, π.χ. `EnergyCost`, και προαιρετικά τιμή προμήθειας σε €/kWh.
+4. Άνοιξε **Configure → Plan source → Manual / Current**. Διάλεξε περίοδο και επίπεδο χρεώσεων. Στο **Supply** βάλε προαιρετικά πάροχο και πρόγραμμα και συμπλήρωσε τις χρεώσεις. Δεν χρειάζεσαι CSV. Εναλλακτικά διάλεξε **Local catalog** για έτοιμο πρότυπο.
 5. Στο **Developer tools → States** βρες τον αισθητήρα που τελειώνει σε `_total`. Το τμήμα ανάμεσα στο `sensor.` και το `_total` είναι το prefix των καρτών.
 
 ## Έλεγχος πρώτου αποτελέσματος

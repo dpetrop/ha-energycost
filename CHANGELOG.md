@@ -1,7 +1,12 @@
 # EnergyCost changelog
 
-- Document version: 9
+- Document version: 11
 - Last modified: 2026-12-30
+
+## 1.3.0 · 2026-12-30
+
+- Phase 4B adds offline supply templates with source and month checks, guided meter allocation across cycles and shortcuts for editing existing supplies.
+- Added bilingual Docker walkthroughs for DEI and nested meters. Includes separate fixed-contract and monthly variable-price examples.
 
 ## 1.2.1 · 2026-12-30
 

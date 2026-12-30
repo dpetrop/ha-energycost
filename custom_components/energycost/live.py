@@ -201,18 +201,37 @@ def update(hass, entry, now, nodes, values):
     usage = {root: values.get("site_consumption", current-opening)}
     try:
         child_logs = data.setdefault("children", {})
+        issue = None
         for key, (_, initial) in nodes.items():
-            value = reading(hass.states.get(key))
+            try:
+                value = reading(hass.states.get(key))
+            except ValueError as err:
+                issue = str(err)
+                continue
             history = child_logs.setdefault(key, {})
             if history.get("baseline") != [p["start"], str(initial)]:
                 history.clear()
                 history["baseline"] = [p["start"], str(initial)]
+            # A submeter follows the billing boundary, not the monthly rate change.
+            period = start.isoformat()
+            if history.get("period", period) != period:
+                last = history.get("last")
+                if (last is None or history.get("day") != (start-timedelta(days=1)).isoformat()
+                        or today != start or not 0 <= now.timestamp()-history.get("seen",0) <= 600):
+                    history["missing"] = True
+                else:
+                    history.update(opening=last, missing=False)
+            history.update(period=period, day=today.isoformat(), seen=now.timestamp())
             if "last" in history and value < D(history["last"]):
                 history["reset"] = True
             history["last"] = str(value)
             if history.get("reset"):
-                raise ValueError("Submeter reset")
-            usage[key] = value - initial
+                issue = "Submeter reset"
+            if history.get("missing"):
+                issue = "Check submeter opening"
+            usage[key] = value - D(history.get("opening", str(initial)))
+        if issue:
+            return issue
         parts = allocate(nodes, usage)
     except ValueError as err:
         return str(err)
