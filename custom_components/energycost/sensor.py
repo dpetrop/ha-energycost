@@ -12,6 +12,7 @@ from .solar import windows, slot
 from .live import update
 from .cycles import enabled
 from .tracking import tree
+from .lifecycle import payment_enabled, register
 
 GROUPS = {
     "supply": "fixed energy reduced discount service free_service supply",
@@ -29,7 +30,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
     rate._attr_extra_state_attributes = {"meter": meter, "source": p.get("source", "manual"),
                                          "contract": p.get("contract_name", "")}
     if not p:
-        async_add_entities([rate])
+        register(hass, entry, "sensor", [rate], async_add_entities)
         return
     runtime = entry.runtime_data
     live = not p.get("end")
@@ -91,6 +92,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
             ("%", "budget_usage"),
         ):
             for key in names.split():
+                if key.startswith("budget_") and not runtime["data"].get("budget"):
+                    continue
                 metrics[key] = Metric(entry, key, unit)
         if nodes:
             for name in ["unallocated", *(key.split(".", 1)[1] for key in nodes)]:
@@ -100,6 +103,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
     @callback
     def refresh(event=None):
         runtime["recent"] = {}
+        runtime["missing_boundaries"] = {}
         values = {}
         runtime["cycle"] = {}
         runtime["rate"] = None
@@ -145,7 +149,22 @@ async def async_setup_entry(hass, entry, async_add_entities):
                     "retained_bills": len(bills), "previous_total": amount, "actual": actual,
                     "difference": str(Decimal(amount)-Decimal(actual)) if amount and actual else None,
                     **runtime["cycle"]}
-            metrics["history_days"]._attr_extra_state_attributes = {"daily_kwh": runtime["recent"]}
+            missing = [key for key in ("energy_today", "energy_yesterday", "energy_week",
+                       "energy_month", "energy_previous_month", "energy_year") if key not in values]
+            metrics["history_days"]._attr_extra_state_attributes = {
+                "daily_kwh": runtime["recent"], "missing_periods": missing,
+                "missing_boundaries": runtime["missing_boundaries"],
+                "history_status": "check_meter" if reason or not runtime["missing_boundaries"] and missing else
+                    "waiting_for_boundaries" if missing else "ready",
+                "last_issue": reason,
+            }
+            month = runtime["cycle"].get("price_month")
+            if month:
+                prior = runtime.setdefault("control_month", month)
+                if prior != month:
+                    runtime["control_month"] = month
+                    if payment_enabled(p, prior) != payment_enabled(p, month):
+                        hass.config_entries.async_schedule_reload(entry.entry_id)
             if p.get("windows"):
                 now = dt_util.now()
                 rules = windows(p["windows"])
@@ -192,7 +211,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
     runtime["refresh"] = refresh
     refresh()
-    async_add_entities([rate, *metrics.values()])
+    register(hass, entry, "sensor", [rate, *metrics.values()], async_add_entities)
     entry.async_on_unload(async_track_state_change_event(hass, [meter, *nodes, *pv_meters, *([p["zone_meter"]] if p.get("zone") == "meter" else [])], refresh))
     entry.async_on_unload(async_track_time_change(hass, refresh, hour=0, minute=0, second=0))
     if live:

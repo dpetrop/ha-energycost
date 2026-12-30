@@ -1,13 +1,17 @@
 """Monthly budget alerts."""
 from homeassistant.components.binary_sensor import BinarySensorEntity
 
+from .lifecycle import register
+
 
 async def async_setup_entry(hass, entry, async_add_entities):
+    keys = []
     if entry.options and not entry.options.get("end"):
-        keys = ["budget_exceeded", "budget_at_risk"]
+        if entry.runtime_data["data"].get("budget"):
+            keys.extend(["budget_exceeded", "budget_at_risk"])
         if entry.options.get("windows"):
             keys.append("free_energy_now")
-        async_add_entities([Flag(entry, key) for key in keys])
+    register(hass, entry, "binary_sensor", [Flag(entry, key) for key in keys], async_add_entities)
 
 
 class Flag(BinarySensorEntity):

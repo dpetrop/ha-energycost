@@ -1,7 +1,13 @@
 # EnergyCost changelog
 
-- Document version: 11
+- Document version: 13
 - Last modified: 2026-12-30
+
+## 1.3.1 · 2026-12-30
+
+- Disable obsolete entities without deleting registry IDs or overriding user preferences.
+- Enable budget metrics and payment controls only when configured.
+- Explain missing calendar readings in History days and the usage card.
 
 ## 1.3.0 · 2026-12-30
 

@@ -61,6 +61,20 @@ def periods(today):
             "month": today.replace(day=1), "year": today.replace(month=1, day=1)}
 
 
+def missing_boundaries(today, starts):
+    """Report the exact calendar readings absent from the local checkpoints."""
+    required = {key: (day,) for key, day in periods(today).items()}
+    month = today.replace(day=1)
+    required["yesterday"] = (today - timedelta(days=1), today)
+    required["previous_month"] = ((month - timedelta(days=1)).replace(day=1), month)
+    missing = {}
+    for key, days in required.items():
+        absent = [d.isoformat() for d in days if starts.get(d.isoformat()) is None]
+        if absent:
+            missing["energy_" + key] = absent
+    return missing
+
+
 def project(now, start, end, used, starts, method):
     """Daily average or recent full days. Require at least one elapsed day."""
     today = now.date()

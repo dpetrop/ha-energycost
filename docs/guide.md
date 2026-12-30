@@ -1,10 +1,10 @@
 # Configure EnergyCost
 
-**EnergyCost 1.3.0** · [Meters and later changes](meters.md) · [DEI walkthroughs](dei.md)
+**EnergyCost 1.3.1** · [Meters and later changes](meters.md) · [DEI walkthroughs](dei.md)
 
 First-time **Configure** opens the wizard directly. For an existing supply select **Edit plan and billing settings** first to reopen the full wizard. In 1.2.1 use **Billing mode → monthly** for rate changes and enter submeters as text.
 
-- Document version: 12
+- Document version: 13
 - Last modified: 2026-12-30
 
 ## Monthly rates and billing cycles
@@ -14,7 +14,7 @@ See [the new forms](wizard.md#ongoing-monitoring). Open **Plan source** for the 
 1. Open **Settings → Devices & services → EnergyCost → Configure → live**. Select **Billing cycle → automatic**. Leave **Last billing day** blank for calendar months. If the consumption period ends on the 22nd, enter **22**. Check the last day of consumption on the bill. The issue date and payment deadline can differ. The setting is independent of **Prices change monthly**.
 2. Enter **Period start** and the cumulative **Opening meter reading** for that day. For 23 November through 22 December 2026, enter 23 November if this is the current bill. The next cycle starts on 23 December and closes on 22 January. For a day beyond the month length, billing closes on the last day. For a partial first bill start today with today's reading. A new setup with monthly rates or calendar tiers needs a baseline within the current calendar month too. Fixed pricing can start in the preceding month within the open cycle. Choose **deddie** or **meter** for dual zones. For solar, hourly windows or fixed reduced quantities use **manual** with no closing day, monthly updates or calendar tiers. Existing **custom** entries retain their original start day until you switch to **automatic**. Only **manual** uses **Expected billing end**.
 3. For variable plans enable **Prices change monthly** and enter final prices with **Discount** set to 0. Leave monthly changes off for fixed plans. **Tier threshold basis** supports **period** for one limit across the bill, **calendar** for a fresh limit each month, and **days30** for a limit proportional to billing days. For Γ1/Γ1Ν with 200 kWh per 30 days choose **threshold**, **days30** and 200. Over 45 days, 300 normal kWh exactly meets the limit. The current tier is provisional until closing.
-4. Use **Configure → Change monthly rates**. Choose a month, check rates, fixed fee and limit, select **Confirm these rates** and press **Submit**. You can schedule next month early. If paying late changes the price, open **On time payment and late rates** and complete every **Late** field including unchanged fees. The **On time payment** switch selects between both sets for the current month. It is unavailable without alternate prices.
+4. Use **Configure → Change monthly rates**. Choose a month, check rates, fixed fee and limit, select **Confirm these rates** and press **Submit**. You can schedule next month early. If paying late changes the price, open **On time payment and late rates** and complete every **Late** field including unchanged fees. The **On time payment** switch selects between both sets for the current month. It appears only for months with both sets of prices.
 5. Add **Rate status** to your dashboard. **previous** uses the last entered prices with an `estimated_rates` warning. **average** needs the preceding three confirmed months and keeps the latest threshold. With insufficient data or **unavailable**, `missing_rates` leaves kWh visible and withholds costs. Use **monthly** to enter confirmed prices manually. No online retrieval is performed.
 6. At Greek midnight the integration uses the last available sample of the previous day, allowing at most ten minutes between checks. This is a boundary estimate. If `missing_boundary` appears, enter a new start and matching readings. Missing kWh are never guessed. Forecasts preserve measured quantities and project only remaining usage, split by time at month boundaries. Missing future rates can withhold the cost forecast.
 7. Automatic cycles keep bills locally for six months by default (**Bill history in months**, 1–60). Use **Configure → Compare a previous bill** to enter an actual amount for the same scope. The latest difference on **Rate status** is estimate minus actual. To correct a closed period in **monthly**, select the month with dates in parentheses. The original estimate is retained. As an administrator open **Developer tools → Actions → EnergyCost: Export history**, select the supply and press **Perform action**. Copy the `csv` response. Each row represents a price interval, with bill totals only on the first row per bill. Retention covers the local bill archive independently of Recorder and backups.
@@ -145,3 +145,12 @@ The fixed fee is €6 with 15 days at each rate. Network charges use 10 days at 
 - Regulated charges add `transmission`, `network`, `capacity` and `etmear`. The `full` level adds `excise`, `municipal`, `city`, `tap` and `ert`. Use the original fields’ units.
 - **Transmission and network rounding** defaults to `lines`. The `combined` option rounds transmission, network and capacity together. The `grid_rounding` sensor shows the difference already included in regulated charges. Match the method used on your statement.
 - In **Review before saving**, a dash indicates missing actual payable. Select `edit` to revise the statement or `save` to apply it. Changes apply only to this closed period.
+
+## Entity status
+
+Search for EnergyCost in **Settings → Devices & services → Entities**. Starting with 1.3.1, changing modes disables entities the supply no longer needs. They return with the same IDs when applicable. EnergyCost never deletes history or overrides user-disabled entities. Recorder retention still applies.
+
+- **Monthly budget** stays available in **live**. Set a positive amount to show the remaining amount, usage percentage and two alerts. Zero disables them. Enabling or disabling the limit reloads this supply.
+- **On time payment** requires both on-time and late prices for the current month. See **Configure → Change monthly rates → On time payment and late rates**.
+- For an **Unavailable** period open **Developer tools → States** and find the supply's **History days**. The `missing_boundaries` attribute lists missing local dates by sensor. **Today** needs a start-of-day reading, **Yesterday** needs two consecutive midnights and **Previous month** needs two month starts. Missing readings leave that period unavailable. EnergyCost does not assume zero consumption or backfill from Recorder.
+- The `waiting_for_boundaries` status applies to calendar history and may coexist with **Data quality → ready** for the current bill. For `check_meter`, review `last_issue` and check the meter before changing the opening reading.

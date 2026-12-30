@@ -1,6 +1,6 @@
 # EnergyCost for Home Assistant
 
-**EnergyCost 1.3.0** · [Meters and later changes](docs/meters.md) · [DEI walkthroughs](docs/dei.md)
+**EnergyCost 1.3.1** · [Entity status](docs/guide.md#entity-status) · [Meters and later changes](docs/meters.md) · [DEI walkthroughs](docs/dei.md)
 
 First-time **Configure** opens the wizard directly. For an existing supply select **Edit plan and billing settings** first to reopen the full wizard. In 1.2.1 use **Billing mode → monthly** for rate changes and enter submeters as text.
 
@@ -10,7 +10,7 @@ First-time **Configure** opens the wizard directly. For an existing supply selec
 
 [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-- Document version: 12
+- Document version: 13
 - Last modified: 2026-12-30
 
 **Billing day** · Leave it blank for calendar months or [enter 22 for a bill closing on the 22nd](docs/wizard.md#a-bill-ending-on-the-22nd).

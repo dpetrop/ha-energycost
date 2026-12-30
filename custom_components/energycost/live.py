@@ -8,7 +8,7 @@ from .billing import bill, money, number
 from .cycles import KEYS, advance, compute, enabled, forecast_cost
 from .settlement import active, settle
 from .dual import reduced_usage, predict_low
-from .tracking import allocate, observe, periods, project
+from .tracking import allocate, missing_boundaries, observe, periods, project
 
 
 def reading(state):
@@ -122,6 +122,7 @@ def update(hass, entry, now, nodes, values):
         if left is not None and right is not None and D(right) >= D(left):
             recent[day.isoformat()] = float(D(right)-D(left))
     runtime["recent"] = recent
+    runtime["missing_boundaries"] = missing_boundaries(today, starts)
     values["history_days"] = len(recent)
     mode = p.get("forecast", "average")
     month_end = today.replace(day=monthrange(today.year, today.month)[1])

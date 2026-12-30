@@ -1,4 +1,4 @@
-// EnergyCost 1.3.0 · self-contained Lovelace cards
+// EnergyCost 1.3.1 · self-contained Lovelace cards
 const names = {
   summary: ["Monthly energy", "Ενέργεια μήνα"],
   bill: ["Bill breakdown", "Ανάλυση λογαριασμού"],
@@ -187,7 +187,14 @@ class EnergyCard extends HTMLElement {
     if(this.kind==="usage"){
       body=grid([[tr("Today","Σήμερα"),kwh("energy_today"),"mint"],[tr("Week","Εβδομάδα"),kwh("energy_week"),"blue"],
         [tr("Year","Έτος"),kwh("energy_year"),"purple"]]);
-      const days=entity("history_days")?.attributes.daily_kwh||{};
+      const history=entity("history_days")?.attributes;
+      const days=history?.daily_kwh||{};
+      if(history?.history_status==="check_meter"){
+        body+=hint(tr("Check the meter and data quality.","Έλεγξε τον μετρητή και την ποιότητα δεδομένων."));
+      }else if(history?.history_status==="waiting_for_boundaries"){
+        const dates=[...new Set(Object.values(history.missing_boundaries||{}).flat())].sort();
+        if(dates.length)body+=hint(tr("Missing midnight readings","Λείπουν ενδείξεις μεσονυκτίου")+" · "+dates.join(", "));
+      }
       const keys=Object.keys(days).sort().slice(-14);
       if(val("energy_month")!=null)body+=row(tr("Month","Μήνας"),kwh("energy_month"));
       if(val("energy_previous_month")!=null)body+=row(tr("Previous month","Προηγούμενος μήνας"),kwh("energy_previous_month"));
@@ -195,7 +202,7 @@ class EnergyCard extends HTMLElement {
         const max=Math.max(0.001,...keys.map(k=>+days[k]));
         body+='<div class="history">'+keys.map(k=>`<i title="${esc(k)} · ${fmt(+days[k],"kWh")}" style="height:${pct(100*days[k]/max)}%"></i>`).join("")+'</div>';
         body+=hint(tr("Recorded days","Καταγεγραμμένες ημέρες")+" · "+keys[0]+" – "+keys.at(-1));
-      }else body+=hint(tr("Daily history starts at midnight.","Το ημερήσιο ιστορικό ξεκινά τα μεσάνυχτα."));
+      }else body+=hint(tr("Daily history needs readings at two consecutive midnights. Keep HA and the meter online.","Το ημερήσιο ιστορικό χρειάζεται ενδείξεις σε δύο διαδοχικά μεσάνυχτα. Κράτησε το HA και τον μετρητή σε λειτουργία."));
       body+=period;
       const prefix="sensor."+c.prefix+"_part_";
       for(const id of Object.keys(states).filter(k=>k.startsWith(prefix)).sort()){
