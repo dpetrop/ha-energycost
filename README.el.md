@@ -1,7 +1,7 @@
 # EnergyCost για Home Assistant · 1.3.2
 
 <!-- ha-marketplace:exclude-start -->
-Document version: 14<br>
+Document version: 15<br>
 Last modified: 2026-12-30
 
 <img src="custom_components/energycost/brand/icon.png" width="88" alt="EnergyCost">
@@ -34,12 +34,12 @@ Last modified: 2026-12-30
 <!-- ha-marketplace:exclude-start -->
 ## Εγκατάσταση μέσω Marketplace ή HACS
 
-Πάτησε το κουμπί Marketplace στην αρχή της σελίδας ή χρησιμοποίησε το `https://github.com/dpetrop/ha-energycost`. Διάλεξε μία διαδρομή εγκατάστασης.
+Αναζήτησε το **EnergyCost** στο **Marketplace → Browse** ή στο **HACS**. Άνοιξε το integration **dpetrop/ha-energycost**.
 
-- **Marketplace → Browse → Add from link** (Home Assistant 2026.12.3). Διάβασε την προειδοποίηση. Επικόλλησε το URL στο **GitHub link** και πάτησε **Add**. Αν ζητηθεί, ολοκλήρωσε το **Connect GitHub → Continue** και επέστρεψε στο Marketplace. Διάλεξε **Integration** αν εμφανιστεί και πάτησε **Install**. Συνέχισε από το βήμα 1 παρακάτω.
-- Για ξεχωριστή εγκατάσταση HACS άνοιξε **HACS → ⋮ → Custom repositories**. Επικόλλησε το URL, διάλεξε **Integration → Add**, άνοιξε το EnergyCost και πάτησε **Download**. Συνέχισε από το βήμα 1. [Οδηγίες HACS](https://www.hacs.xyz/docs/faq/custom_repositories/)
+- Στο Marketplace πάτησε **Install**.
+- Στο HACS πάτησε **Download**.
 
-Για παλαιότερες εκδόσεις με HACS χρησιμοποίησε τον [σύνδεσμο HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=dpetrop&repository=ha-energycost&category=integration).
+Αν το EnergyCost δεν εμφανίζεται στα αποτελέσματα, άνοιξέ το απευθείας στο [Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=dpetrop&repository=ha-energycost&category=integration) ή στο [HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=dpetrop&repository=ha-energycost&category=integration). Μετά την εγκατάσταση συνέχισε με την [Αρχική ρύθμιση](#αρχική-ρύθμιση).
 
 ### Χειροκίνητη εγκατάσταση
 

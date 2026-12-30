@@ -1,7 +1,7 @@
 # EnergyCost for Home Assistant · 1.3.2
 
 <!-- ha-marketplace:exclude-start -->
-Document version: 15<br>
+Document version: 16<br>
 Last modified: 2026-12-30
 
 <img src="custom_components/energycost/brand/icon.png" width="88" alt="EnergyCost">
@@ -34,12 +34,12 @@ For automatic dual-zone tracking choose **live → full**. See [monthly rates an
 <!-- ha-marketplace:exclude-start -->
 ## Install via Marketplace or HACS
 
-Use the Marketplace button above or paste `https://github.com/dpetrop/ha-energycost`. Choose one installation method.
+Search for **EnergyCost** in **Marketplace → Browse** or **HACS**. Open the **dpetrop/ha-energycost** integration.
 
-- **Marketplace → Browse → Add from link** (Home Assistant 2026.12.3). Read the community warning. Paste the URL in **GitHub link** and select **Add**. If prompted, complete **Connect GitHub → Continue** and return to Marketplace. Choose **Integration** if asked and select **Install**. Continue at step 1 below.
-- For a separate HACS installation, open **HACS → ⋮ → Custom repositories**. Paste the URL, choose **Integration → Add**, then open EnergyCost and select **Download**. Continue at step 1. [HACS instructions](https://www.hacs.xyz/docs/faq/custom_repositories/)
+- In Marketplace, select **Install**.
+- In HACS, select **Download**.
 
-For older installations with HACS use the [HACS link](https://my.home-assistant.io/redirect/hacs_repository/?owner=dpetrop&repository=ha-energycost&category=integration).
+If EnergyCost is missing from the search results, try the [Marketplace button](https://my.home-assistant.io/redirect/marketplace_repository/?owner=dpetrop&repository=ha-energycost&category=integration) or [open EnergyCost in HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=dpetrop&repository=ha-energycost&category=integration). After installation, continue with [First setup](#first-setup).
 
 ### Manual installation
 
