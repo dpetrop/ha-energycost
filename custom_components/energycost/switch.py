@@ -1,15 +1,14 @@
 """Monthly on-time payment control. Never infer discounts from provider names."""
-from zoneinfo import ZoneInfo
-
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.util import dt as dt_util
 
+from .dual import ATHENS
 from .lifecycle import payment_enabled, register
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
     controls = []
-    month = dt_util.now(ZoneInfo("Europe/Athens")).date().isoformat()[:7]
+    month = dt_util.now(ATHENS).date().isoformat()[:7]
     if payment_enabled(entry.options, month):
         control = Payment(entry)
         entry.runtime_data["payment"] = control

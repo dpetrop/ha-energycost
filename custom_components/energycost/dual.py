@@ -3,6 +3,8 @@ from datetime import datetime
 from decimal import Decimal as D
 from zoneinfo import ZoneInfo
 
+ATHENS = ZoneInfo("Europe/Athens")
+
 
 def reduced_at(instant):
     """Τοπική ώρα Ελλάδας. Τα διαστήματα δεν περιλαμβάνουν τη λήξη."""
@@ -17,13 +19,13 @@ def split(start, stop, delta):
     if stop < start or delta < 0:
         raise ValueError("Check clock or meter reset")
     if stop == start:
-        return delta if reduced_at(datetime.fromtimestamp(stop, ZoneInfo("Europe/Athens"))) else D(0)
+        return delta if reduced_at(datetime.fromtimestamp(stop, ATHENS)) else D(0)
     if stop - start > 86400:
         raise ValueError("Missing daily readings")
     cursor, seconds = start, 0
     while cursor < stop:
         edge = min(stop, (cursor // 3600 + 1) * 3600)
-        if reduced_at(datetime.fromtimestamp(cursor, ZoneInfo("Europe/Athens"))):
+        if reduced_at(datetime.fromtimestamp(cursor, ATHENS)):
             seconds += edge - cursor
         cursor = edge
     elapsed = stop - start

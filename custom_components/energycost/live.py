@@ -2,12 +2,11 @@
 from calendar import monthrange
 from datetime import date, timedelta
 from decimal import Decimal as D
-from zoneinfo import ZoneInfo
 
 from .billing import bill, money, number
 from .cycles import KEYS, advance, compute, enabled, forecast_cost
 from .settlement import active, settle
-from .dual import reduced_usage, predict_low
+from .dual import ATHENS, predict_low, reduced_usage
 from .tracking import allocate, missing_boundaries, observe, periods, project
 
 
@@ -34,7 +33,7 @@ def update(hass, entry, now, nodes, values):
     data = runtime["data"]
     root = entry.data["meter"]
     if enabled(p):
-        now = now.astimezone(ZoneInfo("Europe/Athens"))
+        now = now.astimezone(ATHENS)
     today = now.date()
     start = date.fromisoformat(p["start"])
     log = data.setdefault("log", {})

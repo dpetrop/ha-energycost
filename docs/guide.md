@@ -1,10 +1,10 @@
 # Configure EnergyCost
 
-**EnergyCost 1.3.1** · [Meters and later changes](meters.md) · [DEI walkthroughs](dei.md)
+**EnergyCost 1.3.2** · [Meters and later changes](meters.md) · [DEI walkthroughs](dei.md)
 
 First-time **Configure** opens the wizard directly. For an existing supply select **Edit plan and billing settings** first to reopen the full wizard. In 1.2.1 use **Billing mode → monthly** for rate changes and enter submeters as text.
 
-- Document version: 13
+- Document version: 14
 - Last modified: 2026-12-30
 
 ## Monthly rates and billing cycles

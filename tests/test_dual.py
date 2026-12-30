@@ -21,6 +21,20 @@ class DualTests(unittest.TestCase):
                       start="2026-12-01", opening="100", unit="kWh",
                       zone_epoch=int(self.start.timestamp()))
 
+    def test_no_timezone_loading_in_callbacks(self):
+        """Keep time zone file access out of setup and meter callbacks."""
+        import ast
+
+        root = Path(__file__).resolve().parents[1] / "custom_components" / "energycost"
+        for name in ("switch.py", "live.py", "dual.py"):
+            module = ast.parse((root / name).read_text(encoding="utf-8"))
+            for fn in ast.walk(module):
+                if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    for call in ast.walk(fn):
+                        if isinstance(call, ast.Call):
+                            self.assertNotIn(ast.unparse(call.func).split(".")[-1],
+                                             {"ZoneInfo"}, f"{name}:{call.lineno}")
+
     def test_schedule(self):
         for month in range(1, 13):
             summer = 4 <= month <= 10

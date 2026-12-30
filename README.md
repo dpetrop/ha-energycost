@@ -1,7 +1,7 @@
-# EnergyCost for Home Assistant · 1.3.1
+# EnergyCost for Home Assistant · 1.3.2
 
 <!-- ha-marketplace:exclude-start -->
-Document version: 14<br>
+Document version: 15<br>
 Last modified: 2026-12-30
 
 <img src="custom_components/energycost/brand/icon.png" width="88" alt="EnergyCost">

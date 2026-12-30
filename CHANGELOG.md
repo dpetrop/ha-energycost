@@ -1,7 +1,11 @@
 # EnergyCost changelog
 
-- Document version: 13
+- Document version: 14
 - Last modified: 2026-12-30
+
+## 1.3.2 · 2026-12-30
+
+- Load the Athens time zone once at module import. Payment switch setup, live billing and dual-zone calculations reuse it without loading time zone data on the Home Assistant event loop.
 
 ## 1.3.1 · 2026-12-30
 
