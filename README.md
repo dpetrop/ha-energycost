@@ -1,46 +1,59 @@
-# EnergyCost for Home Assistant
+# EnergyCost for Home Assistant · 1.3.1
 
-**EnergyCost 1.3.1** · [Entity status](docs/guide.md#entity-status) · [Meters and later changes](docs/meters.md) · [DEI walkthroughs](docs/dei.md)
+<!-- ha-marketplace:exclude-start -->
+Document version: 14<br>
+Last modified: 2026-12-30
 
-First-time **Configure** opens the wizard directly. For an existing supply select **Edit plan and billing settings** first to reopen the full wizard. In 1.2.1 use **Billing mode → monthly** for rate changes and enter submeters as text.
+<img src="custom_components/energycost/brand/icon.png" width="88" alt="EnergyCost">
 
-[Ελληνικά](README.el.md) · [Configuration guide](docs/guide.md) · [Example dashboard](examples/dashboards/energycost.yaml)
+[![Open EnergyCost in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=dpetrop&repository=ha-energycost&category=integration)
 
-[Visual setup guide](docs/wizard.md) · [HA Green example](docs/green.md)
-
-[Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
-
-- Document version: 13
-- Last modified: 2026-12-30
-
-**Billing day** · Leave it blank for calendar months or [enter 22 for a bill closing on the 22nd](docs/wizard.md#a-bill-ending-on-the-22nd).
-
-**1.2.0** adds [local monthly prices, automatic billing cycles and CSV history](docs/guide.md#monthly-rates-and-billing-cycles).
+[English](README.md) · [Ελληνικά](README.el.md) · [Marketplace](MARKETPLACE.md) · [Release notes](https://github.com/dpetrop/ha-energycost/releases/latest)
+<!-- ha-marketplace:exclude-end -->
 
 Estimate the cost of electricity in Greece from a cumulative import meter. Choose a billing period, see each charge, set a monthly budget and compare the estimate with a supplier bill. One configuration entry represents one supply.
 
-Minimum supported Home Assistant version 2026.3.0. Clean setup tested on 2026.3.0 and 2026.12.3 with synthetic meters. Add the repository by URL until it is in the default catalog. This independent project has no affiliation with the regulator or any supplier. Rates come from your own settings or a local CSV. No price service or cloud account is required by EnergyCost.
+Choose a plan from **Local catalog**, enter your own rates or load a local CSV. Calculations run locally. The catalog contains dated tariff examples and does not fetch price updates.
 
-**Starting with 1.1.0**, choose **live → full** for automatic dual-zone billing. See the [illustrated guide](docs/wizard.md) for the Greek schedule and separate register options.
+[Configuration guide](docs/guide.md) · [Example dashboard](examples/dashboards/energycost.yaml) · [Visual setup guide](docs/wizard.md) · [HA Green example](docs/green.md)
+
+[Entity status](docs/guide.md#entity-status) · [Meters and later changes](docs/meters.md) · [DEI walkthroughs](docs/dei.md)
+
+[Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+Minimum supported Home Assistant version 2026.3.0. Clean setup tested on 2026.3.0 and 2026.12.3 with synthetic meters. This project is independent of the regulator and electricity suppliers.
+
+**Billing day** · Leave it blank for calendar months or [enter 22 for a bill closing on the 22nd](docs/wizard.md#a-bill-ending-on-the-22nd).
+
+For automatic dual-zone tracking choose **live → full**. See [monthly rates and billing cycles](docs/guide.md#monthly-rates-and-billing-cycles).
 
 ![English EnergyCost cards showing monthly usage, budget, bill, prices and solar balance](docs/images/dashboard-en.png)
 
 *Real cards rendered with synthetic example states. The panels illustrate independent features. All amounts are illustrative.*
 
+<!-- ha-marketplace:exclude-start -->
 ## Install via Marketplace or HACS
 
-Use `https://github.com/dpetrop/ha-energycost`. Choose one installation method.
+Use the Marketplace button above or paste `https://github.com/dpetrop/ha-energycost`. Choose one installation method.
 
-- **Marketplace → Browse → Add from link** (Home Assistant 2026.12.3). Read the community warning. Paste the URL in **GitHub link** and select **Add**. If prompted, complete **Connect GitHub → Continue** and return to Marketplace. Choose **Integration** if asked and select **Install**. Continue at step 2 below.
-- For a separate HACS installation, open **HACS → ⋮ → Custom repositories**. Paste the URL, choose **Integration → Add**, then open EnergyCost and select **Download**. Continue at step 2. [HACS instructions](https://www.hacs.xyz/docs/faq/custom_repositories/)
+- **Marketplace → Browse → Add from link** (Home Assistant 2026.12.3). Read the community warning. Paste the URL in **GitHub link** and select **Add**. If prompted, complete **Connect GitHub → Continue** and return to Marketplace. Choose **Integration** if asked and select **Install**. Continue at step 1 below.
+- For a separate HACS installation, open **HACS → ⋮ → Custom repositories**. Paste the URL, choose **Integration → Add**, then open EnergyCost and select **Download**. Continue at step 1. [HACS instructions](https://www.hacs.xyz/docs/faq/custom_repositories/)
 
-## Manual installation and first setup
+For older installations with HACS use the [HACS link](https://my.home-assistant.io/redirect/hacs_repository/?owner=dpetrop&repository=ha-energycost&category=integration).
 
-1. Copy the entire [energycost directory](custom_components/energycost) to `/config/custom_components/energycost`. Check that `manifest.json` is directly inside it. Keep your local configuration outside that directory.
-2. Restart Home Assistant. Open **Settings → Devices & services → Add integration → EnergyCost**.
-3. Choose a cumulative grid import sensor in Wh or kWh. Enter a name such as `EnergyCost` and optionally the supply rate in €/kWh.
-4. Open **Configure → Plan source → Manual / Current**. Choose the period and scope. Under **Supply**, enter the optional provider and plan name, then complete the charges. No CSV is needed. Alternatively choose **Local catalog** to load a template.
-5. Check **Developer tools → States** for the sensor ending in `_total`. Use the part between `sensor.` and `_total` as the card prefix.
+### Manual installation
+
+Copy the entire [energycost directory](custom_components/energycost) to `/config/custom_components/energycost`. Check that `manifest.json` is directly inside it. Keep your local configuration outside that directory.
+<!-- ha-marketplace:exclude-end -->
+
+## First setup
+
+[Open the installed integration](https://my.home-assistant.io/redirect/integration/?domain=energycost) · For changes to an existing supply select **Configure → Edit plan and billing settings**.
+
+1. Restart Home Assistant. Open **Settings → Devices & services → Add integration → EnergyCost**.
+2. Choose a cumulative grid import sensor in Wh or kWh. Enter a name such as `EnergyCost` and optionally the supply rate in €/kWh.
+3. Open **Configure → Plan source → Manual / Current**. Choose the period and scope. Under **Supply**, enter the optional provider and plan name, then complete the charges. No CSV is needed. Alternatively choose **Local catalog** to load a template.
+4. Check **Developer tools → States** for the sensor ending in `_total`. Use the part between `sensor.` and `_total` as the card prefix.
 
 ## Check the first result
 

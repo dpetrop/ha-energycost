@@ -1,46 +1,59 @@
-# EnergyCost για Home Assistant
+# EnergyCost για Home Assistant · 1.3.1
 
-**EnergyCost 1.3.1** · [Κατάσταση οντοτήτων](docs/guide.el.md#κατάσταση-οντοτήτων) · [Μετρητές και αλλαγές μετά την εγκατάσταση](docs/meters.el.md) · [ΔΕΗ βήμα προς βήμα](docs/dei.el.md)
+<!-- ha-marketplace:exclude-start -->
+Document version: 13<br>
+Last modified: 2026-12-30
 
-Στην πρώτη ρύθμιση το **Configure** ανοίγει απευθείας τον οδηγό. Για υπάρχουσα παροχή επίλεξε πρώτα **Edit plan and billing settings** για τον πλήρη οδηγό. Στην 1.2.1 οι μηνιαίες αλλαγές γίνονται από **Billing mode → monthly** και οι υπομετρητές καταχωρίζονται ως κείμενο.
+<img src="custom_components/energycost/brand/icon.png" width="88" alt="EnergyCost">
 
-[English](README.md) · [Οδηγός παραμετροποίησης](docs/guide.el.md) · [Παράδειγμα dashboard](examples/dashboards/energycost.yaml)
+[![Άνοιγμα του EnergyCost στο Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=dpetrop&repository=ha-energycost&category=integration)
 
-[Οδηγός με εικόνες](docs/wizard.el.md) · [Παράδειγμα HA Green](docs/green.el.md)
-
-[Αλλαγές](CHANGELOG.md) · [Συνεισφορά](CONTRIBUTING.md) · [Ασφάλεια](SECURITY.md)
-
-- Document version: 12
-- Last modified: 2026-12-30
-
-**Περίοδος χρέωσης** · Άφησε την ημέρα κενή για ημερολογιακό μήνα ή [βάλε 22 για περίοδο που κλείνει στις 22](docs/wizard.el.md#λογαριασμός-που-κλείνει-στις-22).
-
-Η **1.2.0** προσθέτει [τοπικές μηνιαίες τιμές, αυτόματους κύκλους και ιστορικό CSV](docs/guide.el.md#μηνιαίες-τιμές-και-κύκλοι-χρέωσης).
+[English](README.md) · [Ελληνικά](README.el.md) · [Marketplace](MARKETPLACE.md) · [Σημειώσεις έκδοσης](https://github.com/dpetrop/ha-energycost/releases/latest)
+<!-- ha-marketplace:exclude-end -->
 
 Υπολόγισε το κόστος ηλεκτρικού ρεύματος στην Ελλάδα από έναν αθροιστικό μετρητή εισαγωγής. Δες κάθε χρέωση, όρισε μηνιαίο προϋπολογισμό και σύγκρινε την εκτίμηση με τον λογαριασμό σου. Κάθε καταχώριση αντιστοιχεί σε μία παροχή.
 
-Ελάχιστη υποστηριζόμενη έκδοση Home Assistant 2026.3.0. Η καθαρή εγκατάσταση δοκιμάστηκε σε 2026.3.0 και 2026.12.3 με συνθετικούς μετρητές. Μέχρι να ενταχθεί στον προεπιλεγμένο κατάλογο, πρόσθεσε το αποθετήριο μέσω URL. Το έργο είναι ανεξάρτητο από τη ΡΑΑΕΥ και τους παρόχους. Εισάγεις τις τιμές χειροκίνητα ή μέσω τοπικού CSV. Το EnergyCost δεν χρειάζεται λογαριασμό cloud ή σύνδεση με υπηρεσία τιμών.
+Επίλεξε πρόγραμμα από το **Local catalog**, συμπλήρωσε τις δικές σου τιμές ή φόρτωσε τοπικό CSV. Οι υπολογισμοί γίνονται τοπικά. Ο κατάλογος περιλαμβάνει συγκεκριμένες εκδόσεις τιμολογίων και δεν ενημερώνεται αυτόματα.
 
-**Από την 1.1.0** μπορείς να υπολογίζεις αυτόματα τις μειωμένες kWh με **live → full**. Δες τον [οδηγό με εικόνες](docs/wizard.el.md) για το ωράριο ΔΕΔΔΗΕ ή ξεχωριστό μετρητή.
+[Οδηγός παραμετροποίησης](docs/guide.el.md) · [Παράδειγμα dashboard](examples/dashboards/energycost.yaml) · [Οδηγός με εικόνες](docs/wizard.el.md) · [Παράδειγμα HA Green](docs/green.el.md)
+
+[Κατάσταση οντοτήτων](docs/guide.el.md#κατάσταση-οντοτήτων) · [Μετρητές και αλλαγές μετά την εγκατάσταση](docs/meters.el.md) · [ΔΕΗ βήμα προς βήμα](docs/dei.el.md)
+
+[Αλλαγές](CHANGELOG.md) · [Συνεισφορά](CONTRIBUTING.md) · [Ασφάλεια](SECURITY.md)
+
+Ελάχιστη υποστηριζόμενη έκδοση Home Assistant 2026.3.0. Η καθαρή εγκατάσταση δοκιμάστηκε σε 2026.3.0 και 2026.12.3 με συνθετικούς μετρητές. Το έργο είναι ανεξάρτητο από τη ΡΑΑΕΥ και τους παρόχους.
+
+**Περίοδος χρέωσης** · Άφησε την ημέρα κενή για ημερολογιακό μήνα ή [βάλε 22 για περίοδο που κλείνει στις 22](docs/wizard.el.md#λογαριασμός-που-κλείνει-στις-22).
+
+Για αυτόματη διζωνική παρακολούθηση διάλεξε **live → full**. Δες τις [μηνιαίες τιμές και τους κύκλους χρέωσης](docs/guide.el.md#μηνιαίες-τιμές-και-κύκλοι-χρέωσης).
 
 ![Ελληνικές κάρτες κατανάλωσης, προϋπολογισμού, ανάλυσης χρεώσεων και φωτοβολταϊκών](docs/images/dashboard-el.png)
 
 *Πραγματικές κάρτες με συνθετικά δεδομένα για την επίδειξη διαφορετικών λειτουργιών. Τα ποσά είναι ενδεικτικά.*
 
+<!-- ha-marketplace:exclude-start -->
 ## Εγκατάσταση μέσω Marketplace ή HACS
 
-Χρησιμοποίησε το `https://github.com/dpetrop/ha-energycost`. Διάλεξε μία διαδρομή εγκατάστασης.
+Πάτησε το κουμπί Marketplace στην αρχή της σελίδας ή χρησιμοποίησε το `https://github.com/dpetrop/ha-energycost`. Διάλεξε μία διαδρομή εγκατάστασης.
 
-- **Marketplace → Browse → Add from link** (Home Assistant 2026.12.3). Διάβασε την προειδοποίηση. Επικόλλησε το URL στο **GitHub link** και πάτησε **Add**. Αν ζητηθεί, ολοκλήρωσε το **Connect GitHub → Continue** και επέστρεψε στο Marketplace. Διάλεξε **Integration** αν εμφανιστεί και πάτησε **Install**. Συνέχισε από το βήμα 2 παρακάτω.
-- Για ξεχωριστή εγκατάσταση HACS άνοιξε **HACS → ⋮ → Custom repositories**. Επικόλλησε το URL, διάλεξε **Integration → Add**, άνοιξε το EnergyCost και πάτησε **Download**. Συνέχισε από το βήμα 2. [Οδηγίες HACS](https://www.hacs.xyz/docs/faq/custom_repositories/)
+- **Marketplace → Browse → Add from link** (Home Assistant 2026.12.3). Διάβασε την προειδοποίηση. Επικόλλησε το URL στο **GitHub link** και πάτησε **Add**. Αν ζητηθεί, ολοκλήρωσε το **Connect GitHub → Continue** και επέστρεψε στο Marketplace. Διάλεξε **Integration** αν εμφανιστεί και πάτησε **Install**. Συνέχισε από το βήμα 1 παρακάτω.
+- Για ξεχωριστή εγκατάσταση HACS άνοιξε **HACS → ⋮ → Custom repositories**. Επικόλλησε το URL, διάλεξε **Integration → Add**, άνοιξε το EnergyCost και πάτησε **Download**. Συνέχισε από το βήμα 1. [Οδηγίες HACS](https://www.hacs.xyz/docs/faq/custom_repositories/)
 
-## Χειροκίνητη εγκατάσταση και αρχική ρύθμιση
+Για παλαιότερες εκδόσεις με HACS χρησιμοποίησε τον [σύνδεσμο HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=dpetrop&repository=ha-energycost&category=integration).
 
-1. Αντέγραψε ολόκληρο τον [φάκελο energycost](custom_components/energycost) στο `/config/custom_components/energycost`. Το `manifest.json` πρέπει να βρίσκεται απευθείας μέσα σε αυτόν. Κράτησε τα προσωπικά αρχεία εκτός του φακέλου.
-2. Μετά από επανεκκίνηση του Home Assistant άνοιξε **Settings → Devices & services → Add integration → EnergyCost**.
-3. Επίλεξε αθροιστικό αισθητήρα εισαγωγής από το δίκτυο σε Wh ή kWh. Συμπλήρωσε όνομα, π.χ. `EnergyCost`, και προαιρετικά τιμή προμήθειας σε €/kWh.
-4. Άνοιξε **Configure → Plan source → Manual / Current**. Διάλεξε περίοδο και επίπεδο χρεώσεων. Στο **Supply** βάλε προαιρετικά πάροχο και πρόγραμμα και συμπλήρωσε τις χρεώσεις. Δεν χρειάζεσαι CSV. Εναλλακτικά διάλεξε **Local catalog** για έτοιμο πρότυπο.
-5. Στο **Developer tools → States** βρες τον αισθητήρα που τελειώνει σε `_total`. Το τμήμα ανάμεσα στο `sensor.` και το `_total` είναι το prefix των καρτών.
+### Χειροκίνητη εγκατάσταση
+
+Αντέγραψε ολόκληρο τον [φάκελο energycost](custom_components/energycost) στο `/config/custom_components/energycost`. Το `manifest.json` πρέπει να βρίσκεται απευθείας μέσα σε αυτόν. Κράτησε τα προσωπικά αρχεία εκτός του φακέλου.
+<!-- ha-marketplace:exclude-end -->
+
+## Αρχική ρύθμιση
+
+[Άνοιγμα εγκατεστημένου EnergyCost](https://my.home-assistant.io/redirect/integration/?domain=energycost) · Στην υπάρχουσα παροχή επίλεξε **Configure → Edit plan and billing settings** για αλλαγές.
+
+1. Μετά από επανεκκίνηση του Home Assistant άνοιξε **Settings → Devices & services → Add integration → EnergyCost**.
+2. Επίλεξε αθροιστικό αισθητήρα εισαγωγής από το δίκτυο σε Wh ή kWh. Συμπλήρωσε όνομα, π.χ. `EnergyCost`, και προαιρετικά τιμή προμήθειας σε €/kWh.
+3. Άνοιξε **Configure → Plan source → Manual / Current**. Διάλεξε περίοδο και επίπεδο χρεώσεων. Στο **Supply** βάλε προαιρετικά πάροχο και πρόγραμμα και συμπλήρωσε τις χρεώσεις. Δεν χρειάζεσαι CSV. Εναλλακτικά διάλεξε **Local catalog** για έτοιμο πρότυπο.
+4. Στο **Developer tools → States** βρες τον αισθητήρα που τελειώνει σε `_total`. Το τμήμα ανάμεσα στο `sensor.` και το `_total` είναι το prefix των καρτών.
 
 ## Έλεγχος πρώτου αποτελέσματος
 
