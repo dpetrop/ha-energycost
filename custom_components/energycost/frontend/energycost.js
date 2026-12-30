@@ -1,4 +1,4 @@
-// EnergyCost 1.2.0 · self-contained Lovelace cards
+// EnergyCost 1.2.1 · self-contained Lovelace cards
 const names = {
   summary: ["Monthly energy", "Ενέργεια μήνα"],
   bill: ["Bill breakdown", "Ανάλυση λογαριασμού"],
@@ -113,16 +113,26 @@ class EnergyCard extends HTMLElement {
     const bar=items=>'<div class="track">'+items.map(([v,color])=>
       `<i style="width:${pct(v)}%;background:var(--${color})"></i>`).join("")+'</div>';
     const total=val("total"), meta=entity("total")?.attributes||{};
+    const cycle=!!meta.billing_day || !!meta.custom_start_day;
     const period=meta.period_start?hint(meta.period_start+" – "+meta.period_end):"";
     let body="", action="";
-    if(this.kind==="summary"){
-      const predicted=val("forecast_month_cost")!=null, budget=val("monthly_budget"), cost=val("month_cost");
+    if(this.kind==="summary" && cycle){
+      body=hint(meta.period_start+" – "+meta.expected_end)+grid([
+        [tr("Used","Κατανάλωση"),kwh("consumption"),"mint"],
+        [tr("Cost to date","Κόστος έως σήμερα"),eur("total"),"blue"],
+        [tr("Forecast bill","Πρόβλεψη λογαριασμού"),eur("forecast_bill"),"purple"]]);
+      if(val("forecast_bill_energy")!=null)body+=row(tr("Projected consumption","Πρόβλεψη κατανάλωσης"),kwh("forecast_bill_energy"));
+    }else if(this.kind==="summary"){
+      const predicted=val("forecast_month_cost")!=null;
       body=grid([[tr("Month so far","Μέχρι σήμερα"),kwh("energy_month"),"mint"],
         [tr("Cost to date","Κόστος μήνα"),eur("month_cost"),"blue"],
         [tr("Forecast","Πρόβλεψη"),predicted?eur("forecast_month_cost"):kwh("forecast_month_energy"),"purple"]]);
       if(!predicted)body+=hint(entity("data_quality")?.state==="forecast_needs_profile"?
         tr("Cost forecast needs a time profile.","Η πρόβλεψη κόστους χρειάζεται ωριαίο προφίλ."):
         tr("Insufficient coverage for a cost forecast.","Ελλιπές ιστορικό για πρόβλεψη κόστους."));
+    }
+    if(this.kind==="summary"){
+      const budget=val("monthly_budget"), cost=val("month_cost");
       if(budget!=null){
         body+='<div class="line"><small>'+tr("Monthly budget","Όριο μήνα")+
           '</small><button id="budget">'+(budget?fmt(budget):tr("Set limit","Ορισμός ορίου"))+' ✎</button></div>';
@@ -151,7 +161,8 @@ class EnergyCard extends HTMLElement {
         if(val("payable_difference")!=null)body+=row(tr("Payable − actual","Πληρωτέο − πραγματικό"),eur("payable_difference"));
       }
       if(val("difference")!=null)body+=row(tr("Estimate − actual","Εκτίμηση − πραγματικό"),eur("difference"));
-      if(val("forecast_bill")!=null)body+=row(tr("Forecast bill","Πρόβλεψη λογαριασμού"),eur("forecast_bill"));
+      if(val("forecast_bill")!=null)body+=row(tr("Forecast bill","Πρόβλεψη λογαριασμού")+
+        (meta.expected_end?" · "+meta.expected_end:""),eur("forecast_bill"));
       body+=hint(tr("Estimate before export credit","Εκτίμηση πριν την πίστωση εξαγωγής"));
     }
     if(this.kind==="solar"){
@@ -212,7 +223,11 @@ class EnergyCard extends HTMLElement {
       if(status==="estimated_rates")body=hint(tr("Estimated prices. Confirm monthly rates.","Προσωρινές τιμές. Επιβεβαίωσε τις μηνιαίες χρεώσεις."))+body;
       if(status==="missing_rates")body=hint(tr("Missing prices. Only consumption is available.","Λείπουν τιμές. Διατίθεται μόνο η κατανάλωση."))+body;
     }
-    const title=c.title||tr(...names[this.kind]);
+    if(["summary","bill"].includes(this.kind) && meta.forecast_status==="estimated_rates")
+      body+=hint(tr("Forecast uses provisional rates.","Η πρόβλεψη χρησιμοποιεί προσωρινές τιμές."));
+    if(["summary","bill"].includes(this.kind) && meta.forecast_status==="missing_rates")
+      body+=hint(tr("Missing rates for the forecast.","Λείπουν τιμές για την πρόβλεψη."));
+    const title=c.title||(cycle && this.kind==="summary"?tr("Billing period","Περίοδος χρέωσης"):tr(...names[this.kind]));
     const html='<style>'+css+'</style><ha-card><header>'+logo+'<span>'+esc(title)+'</span>'+action+'</header>'+body+'</ha-card>';
     if(this.previous===html)return;
     this.previous=html;

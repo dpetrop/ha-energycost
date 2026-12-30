@@ -19,9 +19,26 @@ def shift(day, months):
     return date(year, m+1, 1)
 
 
+def closing_day(raw):
+    value = (raw or "").strip()
+    if not value:
+        return ""
+    if not (value.isascii() and value.isdigit() and len(value) <= 2 and 1 <= int(value) <= 31):
+        raise ValueError("Closing day must be 1–31")
+    return str(int(value))
+
+
 def next_cycle(p, start):
     if p.get("cycle", "manual") == "manual":
         return None
+    if p.get("billing_day"):
+        month = start.replace(day=1)
+        for _ in range(2):
+            last = min(int(p["billing_day"]), monthrange(month.year, month.month)[1])
+            close = month.replace(day=last)
+            if close >= start:
+                return close + DAY
+            month = shift(month, 1)
     n = int(p["cycle_day"]) if p["cycle"] == "custom" else 1
     month = start.replace(day=1)
     for _ in range(2):
@@ -97,6 +114,42 @@ def compute(p, rows):
     return result
 
 
+def forecast_cost(p, rows, now, end, extra, low_extra, payment=None):
+    """Extend a copy of the measured intervals with projected usage only."""
+    today = now.date()
+    if end < today or not 0 <= low_extra <= extra:
+        raise ValueError("Invalid forecast")
+    parts = [dict(row) for row in rows]
+    cursor = today
+    seconds_today = now.hour * 3600 + now.minute * 60 + now.second
+    remaining = ((end - today).days + 1) * 86400 - seconds_today
+    normal = extra - low_extra
+    while cursor <= end:
+        stop = min(end, shift(cursor, 1) - DAY)
+        seconds = ((stop - cursor).days + 1) * 86400 - seconds_today
+        if cursor == today:
+            row = parts[-1]
+        else:
+            row = dict(prices(p, cursor, payment), start=cursor.isoformat(), normal="0", low="0")
+            parts.append(row)
+        row["days"] = (stop - date.fromisoformat(row["start"])).days + 1
+        row["end"] = stop.isoformat()
+        for key, quantity in (("normal", normal), ("low", low_extra)):
+            share = quantity if stop == end else (quantity*seconds/remaining).quantize(D("0.0000000001"))
+            row[key] = format(D(row[key])+share, "f")
+            if key == "normal":
+                normal -= share
+            else:
+                low_extra -= share
+        seconds_today = 0
+        remaining -= seconds
+        cursor = stop + DAY
+    status = {row["status"] for row in parts}
+    if "missing" in status:
+        return None, "missing_rates"
+    return compute(p, parts)["total"], "confirmed" if status == {"confirmed"} else "estimated_rates"
+
+
 def revise(item, month, rate):
     """Explicit revaluation using the original contract and metered quantities."""
     rows = [dict(r, **rate, status="confirmed") if r["start"][:7] == month else r
@@ -113,6 +166,8 @@ def advance(p, data, now, total, low):
                                "zone_seed", "zone_epoch" if p.get("zone") == "deddie" else "zone_unit")]
     if p.get("cycle") == "custom":
         key.append(p["cycle_day"])
+    if p.get("billing_day"):
+        key.append(["closing", p["billing_day"]])
     state = data.get("cycle_state", {})
     if state.get("key") != key:
         state = dict(key=key, since=p["start"], start=p["start"], base="0", low_base="0",
@@ -122,6 +177,14 @@ def advance(p, data, now, total, low):
     since = date.fromisoformat(state["since"])
     boundary = next_cycle(p, start)
     edge = min(shift(since, 1), boundary or date.max)
+    # A fixed contract needs no price split if the first-of-month sample is missing.
+    if (p.get("billing_day") and not p.get("monthly") and p.get("basis") != "calendar"
+            and edge < boundary and day >= edge):
+        last = state.get("last")
+        if (not last or day != edge or state.get("gap") or now.hour or now.minute >= 10
+                or last["day"] != (edge-DAY).isoformat()
+                or not 0 <= now.timestamp()-last["time"] <= 600):
+            edge = boundary
     history = data.setdefault("bills", [])
     keep = shift(day, -int(p.get("retention", 6))).isoformat()
     if day >= edge:

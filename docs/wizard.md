@@ -1,7 +1,7 @@
 # EnergyCost · Visual setup guide
 
-- Document version: 6
-- Last modified: 2026-12-29
+- Document version: 7
+- Last modified: 2026-12-30
 
 **Tracking a meter?** Start with [live settings](#ongoing-monitoring). The numbered example checks a finished bill. To update a price, jump to [monthly prices](#monthly-prices).
 
@@ -75,13 +75,23 @@ Energy €31.80 + fixed €3 + YKO €0.60 = **€35.40**. After movements the p
 
 ### Ongoing monitoring
 
-Choose **Configure → live → full**. For a standard dual-zone plan leave the solar section closed. Enter the cumulative reading on the first day of tracking. In this example the meter was at 1,000 kWh and is now at 1,300 kWh. Choose **deddie**, **calendar** and **Prices change monthly**. The first cycle can be partial.
+Choose **Configure → live → full**. For a standard dual-zone plan leave the solar section closed. Enter the cumulative reading on the first day of tracking. In this example the meter was at 1,000 kWh and is now at 1,300 kWh. Choose **deddie**, **automatic** and **Prices change monthly**. The first cycle can be partial.
 
 [![Ongoing monitoring](images/wizard/en/live.png)](images/wizard/en/live.png)
 
-Open **Cycle details, forecast and history** for a custom day, manual forecast end, or retention. Keep **previous** to flag estimated prices when a new price is missing. **Submeters and cost allocation** requires a manual cycle without monthly prices.
+Open **Cycle details, forecast and history** for the manual forecast end or history retention. Keep **previous** to flag estimated prices when a new price is missing. **Submeters and cost allocation** requires a manual cycle without monthly prices.
 
 ![Cycle details](images/wizard/en/timing.png)
+
+### A bill ending on the 22nd
+
+Use **Billing cycle → automatic**. Leave **Last billing day** blank for a calendar month. For a consumption period of 23 November through 22 December, enter **22**. Check the consumption dates, as the bill may be issued later. The screenshot shows the next period, starting 23 December. Supply your own opening reading. For a fixed tariff leave **Prices change monthly** off.
+
+![Last billing day](images/wizard/en/closing.png)
+
+The summary projects costs and kWh through 22 January. The breakdown shows charges through today. The following example is a separate synthetic supply with 70 kWh to date. In native dashboards use `sensor.energycost_forecast_bill` and `sensor.energycost_forecast_bill_energy` for the cycle. Monthly sensors and the budget still follow the calendar. The average forecast needs one elapsed day, rolling and weighted forecasts need seven complete days.
+
+![Bill and forecast across the year boundary](images/wizard/en/cycle-card.png)
 
 ### Γ1/Γ1Ν tiers
 

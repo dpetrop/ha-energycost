@@ -6,8 +6,10 @@
 
 [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-- Document version: 9
-- Last modified: 2026-12-29
+- Document version: 10
+- Last modified: 2026-12-30
+
+**Billing day** · Leave it blank for calendar months or [enter 22 for a bill closing on the 22nd](docs/wizard.md#a-bill-ending-on-the-22nd).
 
 **1.2.0** adds [local monthly prices, automatic billing cycles and CSV history](docs/guide.md#monthly-rates-and-billing-cycles).
 

@@ -85,7 +85,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
         metrics["history_days"] = Metric(entry, "history_days", "d")
         metrics["data_quality"] = Metric(entry, "data_quality", None)
         for unit, names in (
-            ("kWh", "energy_today energy_yesterday energy_week energy_month energy_previous_month energy_year forecast_month_energy"),
+            ("kWh", "energy_today energy_yesterday energy_week energy_month energy_previous_month energy_year forecast_month_energy forecast_bill_energy"),
             ("EUR", "month_cost forecast_month_cost forecast_bill budget_remaining"),
             ("%", "budget_usage"),
         ):

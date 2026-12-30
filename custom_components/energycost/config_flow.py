@@ -10,7 +10,7 @@ from .billing import DATES, GRID, LEVELS, OTHER, PRICES, number, profiles, valid
 from .billing import ChangeError, LOW_GRID, STATEMENT, charge_values, plan_labels, signed
 from .settlement import settle
 from .tracking import tree
-from .cycles import KEYS, enabled, next_cycle, prices, revise, shift
+from .cycles import KEYS, closing_day, enabled, next_cycle, prices, revise, shift
 from .solar import windows
 from homeassistant.helpers.selector import DateSelector, TextSelector, TextSelectorConfig
 import voluptuous as vol
@@ -103,7 +103,7 @@ def form(fields, data, choices=None):
             spec[vol.Required(key, description={"suggested_value": data.get(key, "")})] = str
         elif key == "submeters":
             spec[vol.Optional(key, description={"suggested_value": data.get(key, "")})] = TextSelector(TextSelectorConfig(multiline=True))
-        elif key in DATES or key in ("cycle_end", "discount_kwh", "provider", "plan", "end", "closing", "actual"):
+        elif key in DATES or key in ("billing_day", "cycle_end", "discount_kwh", "provider", "plan", "end", "closing", "actual"):
             spec[vol.Optional(key, description={"suggested_value": data.get(key, "")})] = str
         elif data.get(key) == "" and key in PRICES + GRID + OTHER:
             spec[vol.Required(key)] = validator
@@ -295,7 +295,9 @@ class BillingOptions(config_entries.OptionsFlow):
         if self.data["advanced"] == "advanced" and "guided" in fields:
             fields.remove("guided")
         if step == "live" and self.data["advanced"] == "standard":
-            fields.extend(["zone", "cycle", "cycle_day", "retention", "monthly", "fallback"])
+            fields.extend(["zone", "cycle", "billing_day", "retention", "monthly", "fallback"])
+            if self.data["cycle"] == "custom":
+                fields.append("cycle_day")
         errors = {}
         if user_input is not None:
             try:
@@ -317,6 +319,17 @@ class BillingOptions(config_entries.OptionsFlow):
                 if unit not in ("Wh", "kWh"):
                     raise ValueError
                 if not closed and self.data["advanced"] == "standard":
+                    try:
+                        day = closing_day(user_input.get("billing_day"))
+                        if day and user_input["cycle"] != "automatic":
+                            raise ValueError
+                    except ValueError:
+                        errors["base"] = "invalid_billing_day"
+                        raise
+                    user_input["billing_day"] = day
+                    if user_input["cycle"] == "automatic":
+                        user_input["cycle"] = "calendar"
+                    user_input.setdefault("cycle_day", "1")
                     cycle = user_input["cycle"]
                     if (not user_input["cycle_day"].isascii() or not user_input["cycle_day"].isdigit()
                             or not 1 <= int(user_input["cycle_day"]) <= 31
@@ -331,9 +344,12 @@ class BillingOptions(config_entries.OptionsFlow):
                     if enabled(user_input):
                         start = date.fromisoformat(user_input["start"])
                         edge = next_cycle(user_input, start)
-                        if (shift(start, 1) <= dt_util.now().date() or (edge and edge <= dt_util.now().date())):
+                        needs_month = not day or user_input.get("monthly")
+                        if ((needs_month and shift(start, 1) <= dt_util.now().date())
+                                or (edge and edge <= dt_util.now().date())):
                             old = entry.options
-                            if not enabled(old) or any(user_input.get(k) != old.get(k) for k in
+                            if not enabled(old) or day != old.get("billing_day", "") or any(
+                                    user_input.get(k) != old.get(k) for k in
                                     ("start", "opening", "cycle", "cycle_day")):
                                 errors["base"] = "cycle_start"
                                 raise ValueError
@@ -360,7 +376,7 @@ class BillingOptions(config_entries.OptionsFlow):
                     if name == "zone" or name.startswith("zone_"):
                         del self.data[name]
                 if closed or self.data["advanced"] == "advanced":
-                    self.data.update(cycle="manual", monthly=False)
+                    self.data.update(cycle="manual", monthly=False, billing_day="")
                 if source != "manual":
                     self.data["basis"] = "period"
                 if source != "manual" or not user_input.get("monthly") or user_input["start"] != self.data.get("start"):
@@ -382,10 +398,13 @@ class BillingOptions(config_entries.OptionsFlow):
                     self.data["contract_name"] = " ".join((self.data["provider"], self.data["plan"]))
                     self.data.pop("discount_kwh", None)
                 return await self.async_step_prices()
+        display = {**self.data, **(user_input or {})}
+        if display.get("cycle") == "calendar":
+            display["cycle"] = "automatic"
         return self.async_show_form(step_id=step, errors=errors,
             description_placeholders={"unit": self.unit or "Wh/kWh"},
-            data_schema=form(fields, {**self.data, **(user_input or {})}, {
-                "cycle": ["calendar", "custom", "manual"],
+            data_schema=form(fields, display, {
+                "cycle": ["automatic", "manual"] + (["custom"] if self.data["cycle"] == "custom" else []),
                 "fallback": ["previous", "average", "unavailable"],
                 "zone": ["off", "deddie", "meter"],
                 "forecast": ["average", "rolling", "weighted"],
@@ -431,7 +450,9 @@ class BillingOptions(config_entries.OptionsFlow):
                     if (candidate.get("basis") == "calendar"
                             and (candidate["advanced"] == "advanced" or candidate.get("submeters")
                                  or candidate["start"][:7] != (candidate.get("end") or dt_util.now().date().isoformat())[:7]
-                                 and (candidate.get("end") or not enabled(self.config_entry.options)))):
+                                 and (candidate.get("end") or not enabled(self.config_entry.options)
+                                      or candidate["start"] != self.config_entry.options.get("start")
+                                      or candidate.get("billing_day") != self.config_entry.options.get("billing_day", "")))):
                         raise ValueError
                     if candidate.get("schedule") and any(candidate.get(k) != old.get(k) for k in KEYS):
                         errors["base"] = "use_monthly"

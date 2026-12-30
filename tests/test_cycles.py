@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal as D
 
 from billing import GRID, OTHER, bill
-from cycles import KEYS, advance, compute, enabled, export_csv, next_cycle, prices
+from cycles import KEYS, advance, compute, enabled, export_csv, next_cycle, prices, closing_day, forecast_cost
 
 
 def plan(**kw):
@@ -148,3 +148,62 @@ class CycleTests(unittest.TestCase):
         step(p, data, "2026-12-31T23:59", 150, 25)
         with self.assertRaises(ValueError):
             step(p, data, "2027-01-01T00:00", 151, 24)
+
+    def test_optional_last_day(self):
+        for raw in ("", "  ", None):
+            self.assertEqual(next_cycle(plan(billing_day=closing_day(raw)), date(2026, 12, 23)),
+                             date(2027, 1, 1))
+        for raw in ("0", "32", "-1", "1.5", "22/12", "022"):
+            with self.assertRaises(ValueError):
+                closing_day(raw)
+        self.assertEqual(closing_day(" 02 "), "2")
+
+    def test_bill_close_inclusive(self):
+        p = plan(billing_day="22")
+        for day in (date(2026, 11, 23), date(2026, 12, 1), date(2026, 12, 22)):
+            self.assertEqual(next_cycle(p, day), date(2026, 12, 23))
+        self.assertEqual(next_cycle(p, date(2026, 12, 23)), date(2027, 1, 23))
+
+    def test_short_month_clamp(self):
+        for last in ("29", "30", "31"):
+            for year in (2027, 2028):
+                p = plan(billing_day=last)
+                self.assertEqual(next_cycle(p, date(year, 2, 1)), date(year, 3, 1))
+                self.assertEqual(next_cycle(p, date(year, 3, 1)), date(year, 3, int(last))+timedelta(days=1))
+
+    def test_fixed_opening_before_current_month(self):
+        p = plan(start="2026-11-23", billing_day="22", monthly=False, mode="flat")
+        data = {}
+        start, edge, rows, used, low = step(p, data, "2026-12-22T23:59", 300, 60)
+        self.assertEqual((start, edge, used, low), (date(2026,11,23), date(2026,12,23),300,60))
+        self.assertEqual(compute(p, rows)["total"], D("45.80"))
+        new = step(p, data, "2026-12-23T00:00", 301, 60)
+        self.assertEqual(new[3:], (1,0))
+        self.assertEqual(data["bills"][0]["end"], "2026-12-22")
+        with self.assertRaises(ValueError):
+            step(dict(p, monthly=True), {}, "2026-12-10T12:00", 100, 25)
+
+    def test_forecast_splits_only_future_energy(self):
+        p = plan(start="2026-11-23", billing_day="22", mode="flat", rate="0.1", fixed="0")
+        p["schedule"] = {"2026-12": rates(p, rate="0.2", reduced_rate="0.05")}
+        data = {}
+        now = datetime(2026,11,27,12)
+        rows = step(p,data,now.isoformat(),45,9)[2]
+        original = json.dumps(data)
+        # 8 days at 8 normal + 2 reduced, then 22 at the new prices.
+        self.assertEqual(forecast_cost(p,rows,now,date(2026,12,22),D(255),D(51)),(D("45.40"),"confirmed"))
+        self.assertEqual(json.dumps(data),original)
+        self.assertEqual(rows[0]["end"],"2026-11-27")
+        step(p,data,"2026-11-30T23:59",100,20)
+        step(p,data,"2026-12-01T00:00",100,20)
+        rows = step(p,data,"2026-12-10T00:00",170,30)[2]
+        amount,status=forecast_cost(p,rows,datetime(2026,12,10),date(2026,12,22),D(130),D(30))
+        self.assertEqual((amount,status),(D("44"),"confirmed"))
+
+    def test_future_rate_status(self):
+        p = plan(start="2026-12-23", billing_day="22")
+        now = datetime(2026,12,29)
+        rows = step(p,{},now.isoformat(),60)[2]
+        args=(rows,now,date(2027,1,22),D(250),D(0))
+        self.assertEqual(forecast_cost(p,*args)[1],"estimated_rates")
+        self.assertEqual(forecast_cost(dict(p,fallback="unavailable"),*args),(None,"missing_rates"))

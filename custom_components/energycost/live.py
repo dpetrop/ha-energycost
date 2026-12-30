@@ -5,7 +5,7 @@ from decimal import Decimal as D
 from zoneinfo import ZoneInfo
 
 from .billing import bill, money, number
-from .cycles import KEYS, advance, compute, enabled
+from .cycles import KEYS, advance, compute, enabled, forecast_cost
 from .settlement import active, settle
 from .dual import reduced_usage, predict_low
 from .tracking import allocate, observe, periods, project
@@ -76,12 +76,10 @@ def update(hass, entry, now, nodes, values):
         pricing = dict(p, low_kwh=format(low, "f"))
     warning = None
     month_low = low
-    multi = False
     if enabled(p):
         start, edge, rows, usage_total, reduced = advance(p, data, now, usage_total, low or D(0))
         state_cycle = data["cycle_state"]
         opening = current - usage_total
-        multi = len(rows) > 1
         latest = rows[-1]
         if low is not None:
             month_low = low-D(state_cycle["month_low"]) if state_cycle.get("month") == today.replace(day=1).isoformat() else None
@@ -95,7 +93,9 @@ def update(hass, entry, now, nodes, values):
             warning = "missing_rates"
         elif statuses != {"confirmed"}:
             warning = "estimated_rates"
-        runtime["cycle"] = dict(period_start=start.isoformat(), opening_kwh=str(opening),
+        runtime["cycle"] = dict(billing_day=p.get("billing_day") or None,
+                                custom_start_day=p.get("cycle_day") if p.get("cycle") == "custom" else None,
+                                expected_end=p.get("cycle_end") or None, period_start=start.isoformat(), opening_kwh=str(opening),
                                 paid=latest.get("paid"), rate_status=latest["status"], bill_status=warning or "confirmed",
                                 price_month=today.isoformat()[:7], price_segments=len(rows),
                                 next_cycle=edge.isoformat() if edge else None)
@@ -159,6 +159,8 @@ def update(hass, entry, now, nodes, values):
         runtime["quality"] = "incomplete_tariff"
     else:
         runtime["quality"] = "ready"
+    if p.get("billing_day") or p.get("cycle") == "custom":
+        runtime["quality"] = "ready"
     if warning:
         runtime["quality"] = warning
     budget = number(data.get("budget", 0))
@@ -172,10 +174,28 @@ def update(hass, entry, now, nodes, values):
             runtime["budget_at_risk"] = forecast > budget
     if p.get("cycle_end"):
         end = date.fromisoformat(p["cycle_end"])
-        if today <= end and not multi and (not enabled(p) or end.replace(day=1) == today.replace(day=1)):
-            predicted = project(now, start, end, current-opening, starts, mode)
-            values["forecast_bill"] = estimate(p, start, end, predicted,
-                predict_low(usage_total, low, predicted) if low is not None else None)
+        if today <= end:
+            predicted = project(now, start, end, usage_total, starts, mode)
+            if predicted is not None:
+                predicted = max(predicted, usage_total)
+                values["forecast_bill_energy"] = predicted
+                projected_low = predict_low(usage_total, low, predicted) if low is not None else D(0)
+                if enabled(p) and usage_total == 0:
+                    projected_low = D(0)
+                if enabled(p) and projected_low is not None:
+                    try:
+                        amount, status = forecast_cost(entry.options, rows, now, end,
+                            predicted-usage_total, projected_low-(low or 0), state_cycle.get("payment"))
+                    except ValueError:
+                        amount, status = None, "incomplete_tariff"
+                    values["forecast_bill"] = amount
+                    runtime["cycle"]["forecast_status"] = status
+                elif not enabled(p):
+                    values["forecast_bill"] = estimate(p, start, end, predicted, projected_low)
+            if (p.get("billing_day") or p.get("cycle") == "custom") and not warning:
+                runtime["quality"] = runtime["cycle"].get("forecast_status", "insufficient_history")
+                if runtime["quality"] == "confirmed":
+                    runtime["quality"] = "ready"
     if not nodes:
         return None
     usage = {root: values.get("site_consumption", current-opening)}

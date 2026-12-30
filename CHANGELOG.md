@@ -1,7 +1,11 @@
 # EnergyCost changelog
 
-- Document version: 7
-- Last modified: 2026-12-29
+- Document version: 9
+- Last modified: 2026-12-30
+
+## 1.2.1 · 2026-12-30
+
+- Optionally enter the last billing day. Forecast costs and energy across months while preserving measured tariff intervals and legacy custom start dates.
 
 ## 1.2.0 · 2026-12-29
 

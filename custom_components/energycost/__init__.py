@@ -33,7 +33,7 @@ async def async_setup(hass, config):
         url = "/energycost-assets/energycost.js"
         module = Path(__file__).parent / "frontend" / "energycost.js"
         await hass.http.async_register_static_paths([StaticPathConfig(url, str(module), False)])
-        add_extra_js_url(hass, url + "?v=1.2.0")
+        add_extra_js_url(hass, url + "?v=1.2.1")
     return True
 
 

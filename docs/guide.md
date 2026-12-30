@@ -1,18 +1,18 @@
 # Configure EnergyCost
 
-- Document version: 9
-- Last modified: 2026-12-29
+- Document version: 10
+- Last modified: 2026-12-30
 
 ## Monthly rates and billing cycles
 
 See [the new forms](wizard.md#ongoing-monitoring). Open **Plan source, solar and time windows** for CSV or solar, **Cycle details, forecast and history** for cycle settings, and **Tiered pricing** for threshold plans. **Discounts, services and contract dates** contains additional terms. Existing populated fields keep their values when collapsed.
 
-1. Open **Settings → Devices & services → EnergyCost → Configure**, then choose **live**. Existing supplies keep manual periods. New supplies default to **Billing cycle → calendar** from the first of each month. **custom** starts on your chosen day or the last day of shorter months. **manual** keeps the period open. Only manual forecasts use **Expected billing end**.
-2. When enabling tracking, choose a **Period start** within both the current month and cycle. Enter the cumulative reading at that point under **Opening meter reading**. Starting today with today's reading gives a partial first bill. Choose **deddie** or **meter** for dual zones. For solar, hourly windows, submeters or fixed reduced quantities use manual periods without monthly updates or calendar tiers.
+1. Open **Settings → Devices & services → EnergyCost → Configure → live**. Select **Billing cycle → automatic**. Leave **Last billing day** blank for calendar months. If the consumption period ends on the 22nd, enter **22**. Check the last day of consumption on the bill. The issue date and payment deadline can differ. The setting is independent of **Prices change monthly**.
+2. Enter **Period start** and the cumulative **Opening meter reading** for that day. For 23 November through 22 December 2026, enter 23 November if this is the current bill. The next cycle starts on 23 December and closes on 22 January. For a day beyond the month length, billing closes on the last day. For a partial first bill start today with today's reading. A new setup with monthly rates or calendar tiers needs a baseline within the current calendar month too. Fixed pricing can start in the preceding month within the open cycle. Choose **deddie** or **meter** for dual zones. For solar, hourly windows, submeters or fixed reduced quantities use **manual** with no closing day, monthly updates or calendar tiers. Existing **custom** entries retain their original start day until you switch to **automatic**. Only **manual** uses **Expected billing end**.
 3. For variable plans enable **Prices change monthly** and enter final prices with **Discount** set to 0. Leave monthly changes off for fixed plans. **Tier threshold basis** supports **period** for one limit across the bill, **calendar** for a fresh limit each month, and **days30** for a limit proportional to billing days. For Γ1/Γ1Ν with 200 kWh per 30 days choose **threshold**, **days30** and 200. Over 45 days, 300 normal kWh exactly meets the limit. The current tier is provisional until closing.
 4. Use **Configure → Billing mode → monthly**. Choose a month, check rates, fixed fee and limit, select **Confirm these rates** and press **Submit**. You can schedule next month early. If paying late changes the price, open **On time payment and late rates** and complete every **Late** field including unchanged fees. The **On time payment** switch selects between both sets for the current month. It is unavailable without alternate prices.
 5. Add **Rate status** to your dashboard. **previous** uses the last entered prices with an `estimated_rates` warning. **average** needs the preceding three confirmed months and keeps the latest threshold. With insufficient data or **unavailable**, `missing_rates` leaves kWh visible and withholds costs. Use **monthly** to enter confirmed prices manually. No online retrieval is performed.
-6. At Greek midnight the integration uses the last available sample of the previous day, allowing at most ten minutes between checks. This is a boundary estimate. If `missing_boundary` appears, enter a new start and matching readings. Missing kWh are never guessed. Forecasts for bills crossing months may be unavailable.
+6. At Greek midnight the integration uses the last available sample of the previous day, allowing at most ten minutes between checks. This is a boundary estimate. If `missing_boundary` appears, enter a new start and matching readings. Missing kWh are never guessed. Forecasts preserve measured quantities and project only remaining usage, split by time at month boundaries. Missing future rates can withhold the cost forecast.
 7. Automatic cycles keep bills locally for six months by default (**Bill history in months**, 1–60). Use **Configure → Billing mode → history** to enter an actual amount for the same scope. The latest difference on **Rate status** is estimate minus actual. To correct a closed period in **monthly**, select the month with dates in parentheses. The original estimate is retained. As an administrator open **Developer tools → Actions → EnergyCost: Export history**, select the supply and press **Perform action**. Copy the `csv` response. Each row represents a price interval, with bill totals only on the first row per bill. Retention covers the local bill archive independently of Recorder and backups.
 
 [Installation](../README.md) · [Ελληνικά](guide.el.md)
@@ -44,6 +44,7 @@ Open **Settings → Devices & services → EnergyCost → Configure**. Dates are
 | Period start / Opening meter reading | Reading at the start of the first day in the main sensor's unit. Never use zero unless that was the reading. |
 | Period end / Closing meter reading | Shown only for closed periods. For a closed bill enter both, using the same meter unit. |
 | Actual period cost € | Optional for closed periods. Difference is estimated total minus this amount, before export credit. |
+| Last billing day | Optional inclusive end day, 1–31. Blank means a calendar month. |
 | Expected billing end | Optional last day for a live bill forecast. In manual mode set a new start and opening at the next cycle. |
 
 **Worked example.** For a synthetic Shelly-style `sensor.grid_import` in Wh, readings of 1000000 and 1300000 yield 300 kWh. A rate of 0.12 with a 0.02 discount means 0.10 per normal kWh. Do not apply a discount twice.

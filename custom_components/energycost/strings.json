@@ -156,18 +156,20 @@
       },
       "live": {
         "title": "Live tracking",
-        "description": "Enter the cumulative reading in **{unit}** on the start date. Starting today? Use the current reading. For **custom**, open cycle details to set the day.",
+        "description": "Enter the cumulative reading in **{unit}** on the start date. Starting today? Use the current reading.",
         "data": {
           "start": "Period start",
           "opening": "Opening meter reading",
           "zone": "Automatic reduced zone",
           "cycle": "Billing cycle",
-          "monthly": "Prices change monthly"
+          "monthly": "Prices change monthly",
+          "billing_day": "Last billing day (1–31, optional)"
         },
         "data_description": {
           "opening": "Cumulative reading at the start of the period, in the sensor's unit. Use the reading at that time, even if it differs from today's value.",
           "zone": "off for standard pricing, deddie for the Greek seasonal schedule, meter for a separate cumulative reduced register.",
-          "cycle": "calendar starts on the 1st, custom on your chosen day. Only manual uses Expected billing end."
+          "cycle": "Use automatic for recurring bills. Only manual uses Expected billing end.",
+          "billing_day": "Leave blank for the calendar month. Enter 22 for the 23rd through the 22nd. Use the last day of consumption on the bill."
         },
         "sections": {
           "timing": {
@@ -289,8 +291,9 @@
       "invalid_segment": "Check remaining days and kWh. The last interval must account for all remaining usage.",
       "invalid_dual": "Check meters, openings and YKO rates. Reduced kWh cannot exceed total import.",
       "cycle_conflict": "Use manual without monthly prices for submeters or a fixed reduced quantity. Monthly prices require final rates with discount set to 0.",
-      "cycle_start": "Start within the current month and cycle. Enter the matching opening reading.",
-      "use_monthly": "Use monthly to change rates for a scheduled plan."
+      "cycle_start": "Choose a start within the current bill and its matching reading. Monthly prices need a start in this calendar month.",
+      "use_monthly": "Use monthly to change rates for a scheduled plan.",
+      "invalid_billing_day": "Select automatic and enter a day from 1 to 31, or leave the last billing day blank."
     }
   },
   "services": {
