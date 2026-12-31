@@ -1,8 +1,8 @@
-# EnergyCost for Home Assistant · 1.3.2
+# EnergyCost for Home Assistant · 1.4.0
 
 <!-- ha-marketplace:exclude-start -->
-Document version: 16<br>
-Last modified: 2026-12-30
+Document version: 18<br>
+Last modified: 2026-12-31
 
 <img src="custom_components/energycost/brand/icon.png" width="88" alt="EnergyCost">
 
@@ -10,6 +10,8 @@ Last modified: 2026-12-30
 
 [English](README.md) · [Ελληνικά](README.el.md) · [Marketplace](MARKETPLACE.md) · [Release notes](https://github.com/dpetrop/ha-energycost/releases/latest)
 <!-- ha-marketplace:exclude-end -->
+
+[Virtual grid meters from two power sensors without YAML](docs/guide.md) for solar installations without storage.
 
 Estimate the cost of electricity in Greece from a cumulative import meter. Choose a billing period, see each charge, set a monthly budget and compare the estimate with a supplier bill. One configuration entry represents one supply.
 

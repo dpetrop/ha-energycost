@@ -3,6 +3,7 @@ from calendar import monthrange
 from datetime import date, timedelta
 from decimal import Decimal as D
 
+from .virtual import register_kwh
 from .billing import bill, money, number
 from .cycles import KEYS, advance, compute, enabled, forecast_cost
 from .settlement import active, settle
@@ -43,8 +44,13 @@ def update(hass, entry, now, nodes, values):
         data["baseline"] = baseline
     state = hass.states.get(root)
     try:
-        current = reading(state)
-        if (state.attributes["unit_of_measurement"] != baseline[2]
+        if entry.data.get("solar_power"):
+            if not runtime.get("power_sample"):
+                raise ValueError("Check whole-house and solar power")
+            current = register_kwh(runtime, "import")
+        else:
+            current = reading(state)
+        if not entry.data.get("solar_power") and (state.attributes["unit_of_measurement"] != baseline[2]
                 or state.attributes.get("device_class") != "energy"
                 or state.attributes.get("state_class") not in ("total", "total_increasing")):
             raise ValueError("Meter unit changed")
@@ -106,7 +112,12 @@ def update(hass, entry, now, nodes, values):
             return None
         values.update(compute(p, rows))
     else:
-        values.update(settle(pricing, usage_total, today, now, data, lambda key: reading(hass.states.get(key))))
+        def read_flow(key):
+            if entry.data.get("solar_power"):
+                return register_kwh(runtime, key.removeprefix("virtual_"))
+            return reading(hass.states.get(key))
+
+        values.update(settle(pricing, usage_total, today, now, data, read_flow))
     values["consumption"] = usage_total
     starts = dict(log["starts"])
     starts[start.isoformat()] = str(opening)

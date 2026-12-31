@@ -1,4 +1,4 @@
-// EnergyCost 1.3.2 · self-contained Lovelace cards
+// EnergyCost 1.4.0 · self-contained Lovelace cards
 const names = {
   summary: ["Monthly energy", "Ενέργεια μήνα"],
   bill: ["Bill breakdown", "Ανάλυση λογαριασμού"],

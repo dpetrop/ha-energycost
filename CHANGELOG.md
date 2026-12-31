@@ -1,7 +1,13 @@
 # EnergyCost changelog
 
-- Document version: 14
-- Last modified: 2026-12-30
+- Document version: 15
+- Last modified: 2026-12-31
+
+## 1.4.0 · 2026-12-31
+
+- Add virtual grid meters for solar installations without batteries. Select whole-house demand and AC generation in W or kW during setup, without YAML.
+- Track import and export power and cumulative import, export and production. Keep energy totals across restarts and skip gaps in source data.
+- Keep existing direct meter entries unchanged. Virtual readings are estimates and require a whole-house load sensor that includes solar self-consumption.
 
 ## 1.3.2 · 2026-12-30
 

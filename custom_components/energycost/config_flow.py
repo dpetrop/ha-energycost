@@ -13,6 +13,7 @@ from .tracking import tree
 from .presets import load_catalog, matches, preset
 from .cycles import KEYS, closing_day, enabled, next_cycle, prices, revise, shift
 from .solar import windows
+from .virtual import watts, register_kwh
 from homeassistant.helpers.selector import DateSelector, TextSelector, TextSelectorConfig
 import voluptuous as vol
 from homeassistant import config_entries
@@ -24,13 +25,19 @@ class EnergyCostFlow(config_entries.ConfigFlow, domain="energycost"):
     async def async_step_user(self, user_input=None):
         errors = {}
         if user_input is not None:
-            meter = user_input["meter"]
-            state = self.hass.states.get(meter)
             try:
                 if "rate" in user_input:
                     number(Decimal(str(user_input["rate"])))
             except ValueError:
                 errors["rate"] = "invalid_rate"
+            if not errors and user_input.get("virtual"):
+                if user_input.get("meter"):
+                    errors["meter"] = "choose_one"
+                else:
+                    self.supply = {k: user_input[k] for k in ("name", "rate") if k in user_input}
+                    return await self.async_step_power()
+            meter = user_input.get("meter")
+            state = self.hass.states.get(meter) if meter else None
             if (not errors and state and state.attributes.get("device_class") == "energy"
                     and state.attributes.get("state_class") in ("total_increasing", "total")
                     and state.attributes.get("unit_of_measurement") in ("Wh", "kWh")):
@@ -40,9 +47,34 @@ class EnergyCostFlow(config_entries.ConfigFlow, domain="energycost"):
                 errors["meter"] = "invalid_meter"
         return self.async_show_form(step_id="user", errors=errors, data_schema=vol.Schema({
             vol.Required("name", default="EnergyCost"): vol.All(str, vol.Length(min=1)),
-            vol.Required("meter"): EntitySelector(EntitySelectorConfig(
+            vol.Optional("virtual", default=False): bool,
+            vol.Optional("meter"): EntitySelector(EntitySelectorConfig(
                 filter={"domain": "sensor", "device_class": "energy"})),
             vol.Optional("rate"): vol.All(vol.Coerce(float), vol.Range(min=0)),
+        }))
+
+    async def async_step_power(self, user_input=None):
+        errors = {}
+        if user_input is not None:
+            load, solar = user_input["load"], user_input["solar"]
+            for field, key in (("load", load), ("solar", solar)):
+                try:
+                    watts(self.hass.states.get(key))
+                except ValueError:
+                    errors[field] = "invalid_power"
+            if solar == load:
+                errors["solar"] = "same_power"
+            if not user_input["confirmed"]:
+                errors["confirmed"] = "confirm_load"
+            if not errors:
+                self._async_abort_entries_match({"meter": load})
+                return self.async_create_entry(title=self.supply["name"],
+                    data={**self.supply, "meter": load, "solar_power": solar})
+        selector = EntitySelector(EntitySelectorConfig(
+            filter={"domain": "sensor", "device_class": "power"}))
+        return self.async_show_form(step_id="power", errors=errors, data_schema=vol.Schema({
+            vol.Required("load"): selector, vol.Required("solar"): selector,
+            vol.Required("confirmed", default=False): bool,
         }))
 
     @staticmethod
@@ -126,6 +158,10 @@ class BillingOptions(config_entries.OptionsFlow):
                          **entry.options}
             self.data.update(period="closed" if self.data.get("end") else "live",
                              scheme=self.data.get("scheme", "none"), timed=bool(self.data.get("windows")))
+            if entry.data.get("solar_power"):
+                self.data.setdefault("opening", "0")
+                if not entry.options:
+                    self.data["scheme"] = "net_metering"
             self.data.setdefault("forecast", "average")
             self.data.setdefault("cycle", "manual" if entry.options else "calendar")
             self.data.setdefault("cycle_day", "1")
@@ -135,7 +171,8 @@ class BillingOptions(config_entries.OptionsFlow):
             self.data["provider"], self.data["plan"] = plan_labels(self.data)
             self.previous = self._snapshot(self.data) if entry.options else None
             meter = self.hass.states.get(entry.data["meter"])
-            self.unit = meter.attributes.get("unit_of_measurement") if meter else None
+            self.unit = "kWh" if entry.data.get("solar_power") else (
+                meter.attributes.get("unit_of_measurement") if meter else None)
             try:
                 self.rows = await self.hass.async_add_executor_job(
                     profiles, Path(self.hass.config.path("energycost.csv")))
@@ -167,7 +204,11 @@ class BillingOptions(config_entries.OptionsFlow):
     async def async_step_edit(self, user_input=None):
         user_input = unpack(user_input)
         if user_input is not None:
-            if (user_input["source"] == "builtin:plans" and
+            user_input.setdefault("scheme", self.data["scheme"])
+            if (self.config_entry.data.get("solar_power") and user_input["period"] == "live"
+                    and (user_input["scheme"] == "none" or user_input.get("timed"))):
+                self.warning = "virtual_scheme"
+            elif (user_input["source"] == "builtin:plans" and
                     (user_input.get("timed") or user_input["scheme"] != "none")):
                 self.warning = "catalog_special"
             elif user_input.get("timed") and user_input["scheme"] == "net_metering":
@@ -452,7 +493,11 @@ class BillingOptions(config_entries.OptionsFlow):
                     if not closed:
                         raise ValueError
                 state = self.hass.states.get(entry.data["meter"])
-                unit = state.attributes.get("unit_of_measurement") if state else None
+                unit = "kWh" if entry.data.get("solar_power") else (
+                    state.attributes.get("unit_of_measurement") if state else None)
+                if (not closed and entry.data.get("solar_power")
+                        and opening > register_kwh(entry.runtime_data, "import")):
+                    raise ValueError
                 if unit not in ("Wh", "kWh"):
                     raise ValueError
                 if not closed and self.data["advanced"] == "standard":
@@ -653,12 +698,20 @@ class BillingOptions(config_entries.OptionsFlow):
     async def async_step_special(self, user_input=None):
         return self._special(user_input)
 
+    async def async_step_virtual_special(self, user_input=None):
+        return self._special(user_input)
+
     def _special(self, user_input):
         d = self.data
         keys = ["export_meter", "pv_meter", "export_kwh", "pv_kwh", "sell_rate",
                 "credit", "windows", "seed_kwh"]
         schema = {}
         scheme = d["scheme"]
+        virtual = self.config_entry.data.get("solar_power") and not d.get("end")
+        if virtual:
+            for key in ("export_kwh", "pv_kwh"):
+                if not d.get(key):
+                    d[key] = "0"
         if scheme == "net_metering":
             schema[vol.Required("yko_basis", default=d.get("yko_basis", "import"))] = vol.In(["import", "site"])
         for key in keys:
@@ -670,7 +723,7 @@ class BillingOptions(config_entries.OptionsFlow):
                 continue
             validator = str
             if key.endswith("_meter"):
-                if d.get("end"):
+                if d.get("end") or virtual:
                     continue
                 validator = EntitySelector(EntitySelectorConfig(
                     filter={"domain": "sensor", "device_class": "energy"}))
@@ -690,6 +743,11 @@ class BillingOptions(config_entries.OptionsFlow):
                     for label in ("export", "pv"):
                         number(p[label + "_kwh"])
                         if d.get("end"):
+                            continue
+                        if virtual:
+                            if number(p[label + "_kwh"]) > register_kwh(self.config_entry.runtime_data, label):
+                                raise ValueError
+                            p[label + "_meter"] = "virtual_" + label
                             continue
                         meter = p[label + "_meter"]
                         state = self.hass.states.get(meter) if meter else None
@@ -739,7 +797,7 @@ class BillingOptions(config_entries.OptionsFlow):
             else:
                 d.update(p)
                 return self._finish(d)
-        return self.async_show_form(step_id="special", data_schema=vol.Schema(schema), errors=errors)
+        return self.async_show_form(step_id="virtual_special" if virtual else "special", data_schema=vol.Schema(schema), errors=errors)
 
     def _finish(self, candidate):
         self.data = candidate

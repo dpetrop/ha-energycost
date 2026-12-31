@@ -1,8 +1,8 @@
-# EnergyCost για Home Assistant · 1.3.2
+# EnergyCost για Home Assistant · 1.4.0
 
 <!-- ha-marketplace:exclude-start -->
-Document version: 15<br>
-Last modified: 2026-12-30
+Document version: 17<br>
+Last modified: 2026-12-31
 
 <img src="custom_components/energycost/brand/icon.png" width="88" alt="EnergyCost">
 
@@ -10,6 +10,8 @@ Last modified: 2026-12-30
 
 [English](README.md) · [Ελληνικά](README.el.md) · [Marketplace](MARKETPLACE.md) · [Σημειώσεις έκδοσης](https://github.com/dpetrop/ha-energycost/releases/latest)
 <!-- ha-marketplace:exclude-end -->
+
+[Εικονικοί μετρητές από δύο αισθητήρες ισχύος χωρίς YAML](docs/guide.el.md) για φωτοβολταϊκά χωρίς μπαταρία.
 
 Υπολόγισε το κόστος ηλεκτρικού ρεύματος στην Ελλάδα από έναν αθροιστικό μετρητή εισαγωγής. Δες κάθε χρέωση, όρισε μηνιαίο προϋπολογισμό και σύγκρινε την εκτίμηση με τον λογαριασμό σου. Κάθε καταχώριση αντιστοιχεί σε μία παροχή.
 

@@ -1,11 +1,20 @@
 # Configure EnergyCost
 
-**EnergyCost 1.3.2** · [Meters and later changes](meters.md) · [DEI walkthroughs](dei.md)
+**EnergyCost 1.4.0** · [Meters and later changes](meters.md) · [DEI walkthroughs](dei.md)
 
 First-time **Configure** opens the wizard directly. For an existing supply select **Edit plan and billing settings** first to reopen the full wizard. In 1.2.1 use **Billing mode → monthly** for rate changes and enter submeters as text.
 
-- Document version: 14
-- Last modified: 2026-12-30
+- Document version: 16
+- Last modified: 2026-12-31
+
+## Virtual meters for solar without battery storage
+
+1. If you have a grid import register, keep using **Grid import meter**. Existing entries are unchanged. Avoid adding the same supply twice.
+2. For a new supply without grid registers, open **Settings → Devices & services → Add integration → EnergyCost**. Enable **Calculate virtual meters from load and solar power**, leave **Grid import meter** blank and select **Submit**.
+3. Select total site demand including self-consumption under **Whole-house power** and inverter AC output under **Solar AC power**. Use two distinct sensors in W or kW. A grid-side reading would subtract generation twice.
+4. Confirm the meter location and absence of storage. In **Configure → live → Manual / Current → Solar and time windows**, choose your **Solar setup** without time windows. For a new installation use 0 for **Opening meter reading**, **Export kWh** and **Generation kWh**. For later periods enter the opening values of **Virtual import**, **Virtual export** and **Virtual pv**, respectively.
+
+Estimation starts when you add the supply. Outages, asynchronous readings and phase differences affect accuracy. Compare changes in both registers separately against your grid meter over the same interval.
 
 ## Monthly rates and billing cycles
 

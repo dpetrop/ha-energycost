@@ -1,4 +1,5 @@
 """Event-driven estimates from a cumulative import meter."""
+from time import monotonic
 from datetime import date, timedelta
 from decimal import Decimal
 from homeassistant.components.sensor import SensorEntity
@@ -6,6 +7,7 @@ from homeassistant.core import callback
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_change, async_track_time_interval
 from homeassistant.util import dt as dt_util
 
+from .virtual import sample, watts, register_kwh
 from .billing import LOW_GRID, MOVEMENTS, number, signed
 from .settlement import settle
 from .solar import windows, slot
@@ -29,13 +31,15 @@ async def async_setup_entry(hass, entry, async_add_entities):
     rate.set_value(Decimal(str(raw_rate).replace(",", ".")) if raw_rate is not None else None)
     rate._attr_extra_state_attributes = {"meter": meter, "source": p.get("source", "manual"),
                                          "contract": p.get("contract_name", "")}
+    virtual = bool(entry.data.get("solar_power"))
+    extra = virtual_meters(hass, entry) if virtual else []
     if not p:
-        register(hass, entry, "sensor", [rate], async_add_entities)
+        register(hass, entry, "sensor", [rate, *extra], async_add_entities)
         return
     runtime = entry.runtime_data
     live = not p.get("end")
     scheme = p.get("scheme", "none")
-    pv_meters = [p["pv_meter"], p["export_meter"]] if live and scheme != "none" else []
+    pv_meters = [p["pv_meter"], p["export_meter"]] if live and not virtual and scheme != "none" else []
     nodes = tree(meter, p.get("submeters", "")) if live else {}
     metrics = {"consumption": Metric(entry, "consumption", "kWh"),
                "total": Metric(entry, "total", "EUR")}
@@ -211,8 +215,12 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
     runtime["refresh"] = refresh
     refresh()
-    register(hass, entry, "sensor", [rate, *metrics.values()], async_add_entities)
-    entry.async_on_unload(async_track_state_change_event(hass, [meter, *nodes, *pv_meters, *([p["zone_meter"]] if p.get("zone") == "meter" else [])], refresh))
+    register(hass, entry, "sensor", [rate, *extra, *metrics.values()], async_add_entities)
+    watched = [*nodes, *pv_meters] if virtual else [meter, *nodes, *pv_meters]
+    if p.get("zone") == "meter":
+        watched.append(p["zone_meter"])
+    if watched:
+        entry.async_on_unload(async_track_state_change_event(hass, watched, refresh))
     entry.async_on_unload(async_track_time_change(hass, refresh, hour=0, minute=0, second=0))
     if live:
         entry.async_on_unload(async_track_time_interval(hass, refresh, timedelta(minutes=1 if p.get("windows") else 5)))
@@ -237,3 +245,46 @@ class Metric(SensorEntity):
         self._attr_native_value = value
         if self.hass and self.entity_id:
             self.async_write_ha_state()
+
+
+def virtual_meters(hass, entry):
+    """Sample on each source change, with a heartbeat for steady power."""
+    runtime = entry.runtime_data
+    sources = (entry.data["meter"], entry.data["solar_power"])
+    meters = {}
+    for key in ("import_power", "export_power", "import", "export", "pv"):
+        power = key.endswith("_power")
+        entity = Metric(entry, "virtual_" + key, "W" if power else "kWh")
+        entity._attr_device_class = "power" if power else "energy"
+        entity._attr_state_class = "measurement" if power else "total_increasing"
+        entity._attr_icon = "mdi:lightning-bolt"
+        meters[key] = entity
+
+    @callback
+    def tick(event=None):
+        now = monotonic()
+        try:
+            load, solar = (watts(hass.states.get(source)) for source in sources)
+        except ValueError:
+            load = solar = None
+        flows = sample(runtime, now, load, solar)
+        for index, key in enumerate(("import_power", "export_power")):
+            meters[key].set_value(flows[index] if flows else None)
+        valid = flows is not None
+        if runtime.get("valid_power") == valid and now - runtime["published"] < 14.9:
+            return
+        runtime.update(valid_power=valid, published=now)
+        for key in ("import", "export", "pv"):
+            meters[key]._attr_extra_state_attributes = {
+                "estimated": True, "source_gap": runtime["data"]["virtual"].get("gap", False)}
+            meters[key].set_value(register_kwh(runtime, key) if valid else None)
+        if entry.options and not entry.options.get("end"):
+            if "refresh" in runtime:
+                runtime["refresh"]()
+        else:
+            runtime["store"].async_delay_save(lambda: runtime["data"], 10)
+
+    tick()
+    entry.async_on_unload(async_track_state_change_event(hass, sources, tick))
+    entry.async_on_unload(async_track_time_interval(hass, tick, timedelta(seconds=15)))
+    return list(meters.values())

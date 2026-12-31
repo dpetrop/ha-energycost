@@ -6,14 +6,28 @@
         "data": {
           "name": "Supply name",
           "meter": "Grid import meter",
-          "rate": "Supply rate (€/kWh)"
+          "rate": "Supply rate (€/kWh)",
+          "virtual": "Calculate virtual meters from load and solar power"
         },
-        "description": "Select the cumulative grid import for one supply (Wh or kWh). Leave the price blank to choose a plan in Configure. Add submeters later under Manage submeters."
+        "description": "Select a cumulative grid import meter (Wh/kWh), or enable virtual meters and leave Grid import meter blank. Choose your plan later in Configure."
+      },
+      "power": {
+        "title": "Virtual grid meters",
+        "description": "Choose two different instantaneous sensors in W or kW. Import, export and generation start at zero. Estimates omit missing readings and offline time. Use direct meters when available.",
+        "data": {
+          "load": "Whole-house power",
+          "solar": "Solar AC power",
+          "confirmed": "Load includes solar self-consumption and there is no battery"
+        }
       }
     },
     "error": {
       "invalid_meter": "Choose a cumulative Wh or kWh meter.",
-      "invalid_rate": "Invalid rate."
+      "invalid_rate": "Invalid rate.",
+      "choose_one": "Clear the import meter to use virtual meters.",
+      "invalid_power": "Choose an available, non-negative power sensor in W or kW.",
+      "same_power": "Choose different sensors.",
+      "confirm_load": "Confirm the meter placement and absence of storage."
     },
     "abort": {
       "already_configured": "Meter already configured."
@@ -329,6 +343,22 @@
           "allocation": "Cost allocation",
           "remove": "Remove this submeter"
         }
+      },
+      "virtual_special": {
+        "description": "Export and generation are calculated automatically. Use 0 for both at first setup. For later periods enter Virtual export and Virtual pv at the start of the period in kWh.",
+        "title": "Virtual solar readings",
+        "data": {
+          "export_meter": "Grid export meter",
+          "credit": "Previous credit kWh",
+          "seed_kwh": "Total import since period start when entering windows (kWh)",
+          "sell_rate": "Export compensation EUR/kWh",
+          "scheme": "Settlement scheme",
+          "pv_kwh": "Generation kWh",
+          "export_kwh": "Export kWh",
+          "pv_meter": "Generation meter",
+          "windows": "Time windows",
+          "yko_basis": "Net metering YKO basis (import or site consumption)"
+        }
       }
     },
     "error": {
@@ -348,7 +378,8 @@
       "no_matches": "No match. Change your filters.",
       "catalog_cycle": "Match Prices change monthly to the selected plan. Use Manual / Current for other terms.",
       "invalid_child": "Check the energy sensor, parent and opening reading. Avoid duplicate meters or loops.",
-      "catalog_special": "Use Manual / Current for solar or time windows."
+      "catalog_special": "Use Manual / Current for solar or time windows.",
+      "virtual_scheme": "Select a solar setup without time windows for virtual meters."
     }
   },
   "services": {
