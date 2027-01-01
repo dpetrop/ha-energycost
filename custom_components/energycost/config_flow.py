@@ -12,9 +12,13 @@ from .settlement import settle
 from .tracking import tree
 from .presets import load_catalog, matches, preset
 from .cycles import KEYS, closing_day, enabled, next_cycle, prices, revise, shift
+from .solar_cycles import correct, supported
+from .battery import read as battery_read
+from .reminders import DEFAULT_DAYS, eligible, parse_days, mobile_targets
+from .dual import ATHENS
 from .solar import windows
 from .virtual import watts, register_kwh
-from homeassistant.helpers.selector import DateSelector, TextSelector, TextSelectorConfig
+from homeassistant.helpers.selector import DateSelector, TextSelector, TextSelectorConfig, SelectSelector, SelectSelectorConfig
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.helpers.selector import EntitySelector, EntitySelectorConfig
@@ -196,6 +200,13 @@ class BillingOptions(config_entries.OptionsFlow):
                     if entry.options.get("level") in ("regulated","full"):
                         actions.append("charges")
                     actions.append("meters")
+                    if supported(entry.options) and not entry.data.get("solar_power"):
+                        actions.append("battery")
+                    if eligible(entry.options):
+                        actions.append("settlement_alert")
+                    if (entry.options.get("scheme") == "net_metering" and enabled(entry.options)
+                            and entry.runtime_data["data"].get("solar_cycle")):
+                        actions.append("solar_credit")
                 if entry.runtime_data["data"].get("bills"):
                     actions.append("history")
                 return self.async_show_menu(step_id="init", menu_options=actions)
@@ -435,10 +446,135 @@ class BillingOptions(config_entries.OptionsFlow):
         return self.async_show_form(step_id="rates", data_schema=grouped(schema, base, ("late",)),
             description_placeholders={"month": self.month if not self.revision else f"{self.month} · {item['start']} – {item['end']}"}, errors=errors)
 
+    async def async_step_battery(self, user_input=None):
+        entry = self.config_entry
+        if entry.data.get("solar_power") or not supported(entry.options):
+            return self.async_abort(reason="invalid_battery")
+        old = entry.options.get("battery", {})
+        errors = {}
+        if user_input is not None:
+            if user_input["source"] == "off":
+                return self.async_create_entry(title="", data={
+                    k: v for k, v in entry.options.items() if k != "battery"})
+            if user_input["point"] == "dc" and entry.options.get("yko_basis") == "site":
+                errors["base"] = "battery_site"
+            else:
+                self.storage = dict(user_input)
+                return await self.async_step_battery_meters()
+        return self.async_show_form(step_id="battery", errors=errors, data_schema=vol.Schema({
+            vol.Required("point", default=old.get("point", "ac")): vol.In(["ac", "dc"]),
+            vol.Required("source", default=old.get("source", "off")): vol.In(["off", "energy", "power"]),
+        }))
+
+    async def async_step_battery_meters(self, user_input=None):
+        entry = self.config_entry
+        p = entry.options
+        power = self.storage["source"] == "power"
+        keys = ("power",) if power else ("charge", "discharge")
+        period = entry.runtime_data["data"].get("solar_cycle", {}).get("start", p["start"])
+        old = p.get("battery", {})
+        errors = {}
+        if user_input is not None:
+            try:
+                used = {entry.data["meter"], p["pv_meter"], p["export_meter"]}
+                for key in keys:
+                    meter = user_input[key]
+                    if meter in used:
+                        raise ValueError
+                    used.add(meter)
+                    value = battery_read(self.hass.states.get(meter), power)
+                    if not power and value < number(user_input[key + "_start"]):
+                        raise ValueError
+                for field in ("charge_start", "discharge_start"):
+                    number(user_input[field])
+                if period != self.storage_period:
+                    raise ValueError
+            except ValueError:
+                errors["base"] = "invalid_battery"
+            else:
+                config = {**self.storage, **user_input, "start": period}
+                config["sample_from"] = dt_util.utcnow().isoformat()
+                return self.async_create_entry(title="", data={**p, "battery": config})
+        self.storage_period = period
+        schema = {}
+        for key in keys:
+            hint = {"suggested_value": old[key]} if old.get(key) else {}
+            schema[vol.Required(key, description=hint)] = EntitySelector(EntitySelectorConfig(
+                filter={"domain": "sensor", "device_class": "power" if power else "energy"}))
+        if power:
+            schema[vol.Required("direction", default=old.get("direction", "charge"))] = vol.In(
+                ["charge", "discharge"])
+        for field in ("charge_start", "discharge_start"):
+            hint = {"suggested_value": old[field]} if not power and old.get("start") == period and old.get(field) else {}
+            schema[vol.Required(field, description=hint)] = str
+        return self.async_show_form(step_id="battery_meters", errors=errors,
+            description_placeholders={"start": period}, data_schema=vol.Schema(schema))
+
+    async def async_step_settlement_alert(self, user_input=None):
+        options = self.config_entry.options
+        phones = mobile_targets(self.hass.services.async_services().get("notify", {}))
+        final = options.get("settlement_date")
+        errors = {}
+        if user_input is not None:
+            if not user_input["settlement_alert"]:
+                return self.async_create_entry(title="", data={**options, "settlement_alert": False, "alert_phones": []})
+            try:
+                days = parse_days(user_input["alert_days"])
+                minimum = number(user_input["alert_min"])
+            except ValueError:
+                errors["base"] = "invalid_alert"
+            else:
+                if not eligible(options) or not final or final < dt_util.now(ATHENS).date().isoformat():
+                    errors["base"] = "missing_settlement"
+                else:
+                    selected = user_input.get("alert_phones", [])
+                    if not set(selected).issubset(phones):
+                        errors["base"] = "invalid_phone"
+                    else:
+                        return self.async_create_entry(title="", data={
+                            **options, **user_input, "alert_phones": sorted(set(selected)),
+                            "alert_days": days, "alert_min": format(minimum, "f")})
+        defaults = {**options, "alert_days": ", ".join(map(str, options["alert_days"]))
+                    if "alert_days" in options else DEFAULT_DAYS, **(user_input or {})}
+        chosen = [key for key in defaults.get("alert_phones", []) if key in phones]
+        mobile = {}
+        if phones:
+            mobile[vol.Optional("alert_phones", default=chosen)] = SelectSelector(
+                SelectSelectorConfig(options=phones, multiple=True)
+            )
+        return self.async_show_form(step_id="settlement_alert", errors=errors,
+            description_placeholders={"date": final or "—"}, data_schema=vol.Schema({
+                vol.Required("settlement_alert", default=defaults.get("settlement_alert", False)): bool,
+                vol.Required("alert_days", default=defaults["alert_days"]): str,
+                vol.Required("alert_min", default=defaults.get("alert_min", "0")): str,
+                vol.Required("alert_language", default=defaults.get("alert_language",
+                    "el" if self.hass.config.language == "el" else "en")): vol.In(["el", "en"]),
+                **mobile,
+            }))
+
+    async def async_step_solar_credit(self, user_input=None):
+        runtime = self.config_entry.runtime_data
+        state = runtime["data"]["solar_cycle"]
+        errors = {}
+        if user_input is None:
+            self.credit_start = state["start"]
+        else:
+            try:
+                correct(state, self.credit_start, user_input["credit"])
+            except ValueError:
+                errors["base"] = "invalid_credit"
+            else:
+                runtime["refresh"]()
+                await runtime["store"].async_save(runtime["data"])
+                return self.async_create_entry(title="", data=dict(self.config_entry.options))
+        return self.async_show_form(step_id="solar_credit", errors=errors,
+            description_placeholders={"start": self.credit_start},
+            data_schema=vol.Schema({vol.Required("credit", default=state["credit"]): str}))
+
     async def async_step_history(self, user_input=None):
         data = self.config_entry.runtime_data["data"]
         items = data.get("bills", [])
-        choices = {b["start"]: f'{b["start"]} – {b["end"]} · {b["charges"].get("total", "—")} €'
+        choices = {b["start"]: f'{b["start"]} – {b["end"]} · {b["charges"].get("net_cost", b["charges"].get("total", "—"))} €'
                    for b in reversed(items)}
         errors = {}
         if user_input is not None:
@@ -467,7 +603,12 @@ class BillingOptions(config_entries.OptionsFlow):
         if user_input is not None and step == "live":
             # A collapsed optional section can be omitted on subsequent edits.
             user_input.setdefault("submeters", self.data.get("submeters", ""))
+        solar = step == "live" and self.data["scheme"] != "none" and not self.data["timed"]
         fields = ["start", "opening"]
+        if solar:
+            fields.extend(["cycle", "billing_day", "retention"])
+            if user_input is not None:
+                user_input.setdefault("retention", self.data.get("retention", "6"))
         fields += (["end", "closing", "actual", "reconcile", "guided"] if step == "closed"
                    else ["cycle_end", "forecast", "submeters", "allocation"])
         if self.data["advanced"] == "advanced" and "guided" in fields:
@@ -500,7 +641,7 @@ class BillingOptions(config_entries.OptionsFlow):
                     raise ValueError
                 if unit not in ("Wh", "kWh"):
                     raise ValueError
-                if not closed and self.data["advanced"] == "standard":
+                if not closed and (solar or self.data["advanced"] == "standard"):
                     try:
                         day = closing_day(user_input.get("billing_day"))
                         if day and user_input["cycle"] != "automatic":
@@ -558,8 +699,10 @@ class BillingOptions(config_entries.OptionsFlow):
                 for name in list(self.data):
                     if name == "zone" or name.startswith("zone_"):
                         del self.data[name]
-                if closed or self.data["advanced"] == "advanced":
+                if closed or (not solar and self.data["advanced"] == "advanced"):
                     self.data.update(cycle="manual", monthly=False, billing_day="")
+                if solar:
+                    self.data["monthly"] = False
                 if source != "manual":
                     self.data["basis"] = "period"
                 if source != "manual" or not user_input.get("monthly") or user_input["start"] != self.data.get("start"):
@@ -712,6 +855,11 @@ class BillingOptions(config_entries.OptionsFlow):
             for key in ("export_kwh", "pv_kwh"):
                 if not d.get(key):
                     d[key] = "0"
+        automatic_credit = scheme == "net_metering" and not d.get("end") and enabled(d) and not d["timed"]
+        if automatic_credit:
+            schema[vol.Optional("carry_credit", default=d.get("carry_credit", True))] = bool
+            hint = {"suggested_value": d["settlement_date"]} if d.get("settlement_date") else {}
+            schema[vol.Optional("settlement_date", description=hint)] = DateSelector()
         if scheme == "net_metering":
             schema[vol.Required("yko_basis", default=d.get("yko_basis", "import"))] = vol.In(["import", "site"])
         for key in keys:
@@ -737,7 +885,14 @@ class BillingOptions(config_entries.OptionsFlow):
             p = {key: user_input.get(key, "").strip() for key in keys}
             p["yko_basis"] = user_input.get("yko_basis", "import")
             p["scheme"] = scheme
+            p["carry_credit"] = user_input.get("carry_credit", True)
+            p["settlement_date"] = user_input.get("settlement_date", "") if automatic_credit else ""
             try:
+                if p["yko_basis"] == "site" and d.get("battery", {}).get("point") == "dc":
+                    raise ValueError
+                if p["settlement_date"] and p["settlement_date"] < dt_util.now().date().isoformat():
+                    if p["settlement_date"] != self.config_entry.options.get("settlement_date"):
+                        raise ValueError
                 if scheme != "none":
                     used = {self.config_entry.data["meter"]}
                     for label in ("export", "pv"):
@@ -750,6 +905,8 @@ class BillingOptions(config_entries.OptionsFlow):
                             p[label + "_meter"] = "virtual_" + label
                             continue
                         meter = p[label + "_meter"]
+                        if meter in (d.get("battery", {}).get(k) for k in ("charge", "discharge")):
+                            raise ValueError
                         state = self.hass.states.get(meter) if meter else None
                         if (not state or meter in used or state.attributes.get("unit_of_measurement")
                                 not in ("Wh", "kWh") or state.attributes.get("state_class")
@@ -795,11 +952,33 @@ class BillingOptions(config_entries.OptionsFlow):
             except ValueError:
                 errors["base"] = "invalid_special"
             else:
-                d.update(p)
-                return self._finish(d)
+                if not p["settlement_date"] or not p["carry_credit"]:
+                    p["settlement_alert"] = False
+                    p["alert_phones"] = []
+                old = self.config_entry.options
+                ledger = self.config_entry.runtime_data["data"].get("solar_cycle")
+                if (ledger and not d.get("end") and enabled(old) and enabled(d)
+                        and ledger["start"] != d["start"] and old.get("start") == d["start"]
+                        and any(p[k] != old.get(k) for k in ("export_meter", "pv_meter", "export_kwh", "pv_kwh", "scheme"))):
+                    errors["base"] = "cycle_start"
+                elif automatic_credit and old.get("scheme") == scheme and enabled(old) and (
+                        d["start"] == old["start"] and number(p.get("credit") or 0) != number(old.get("credit") or 0)):
+                    errors["base"] = "use_credit"
+                else:
+                    d.update(p)
+                    return self._finish(d)
         return self.async_show_form(step_id="virtual_special" if virtual else "special", data_schema=vol.Schema(schema), errors=errors)
 
     def _finish(self, candidate):
+        if not supported(candidate):
+            candidate.pop("battery", None)
+        elif candidate.get("battery"):
+            old = self.config_entry.options
+            if any(candidate.get(k) != old.get(k) for k in ("start", "pv_meter", "export_meter")):
+                candidate.pop("battery", None)
+        if not eligible(candidate):
+            candidate["settlement_alert"] = False
+            candidate["alert_phones"] = []
         self.data = candidate
         if candidate.get("zone"):
             return self._dual(None)
@@ -935,6 +1114,10 @@ class BillingOptions(config_entries.OptionsFlow):
             fields.extend(("vat_round", "misc"))
         if d.get("reconcile"):
             fields.extend(k for k in STATEMENT if k not in ("band_round", "grid_round", "vat_round", "misc"))
+        if "advance_net" in fields:
+            fields.remove("advance_net")
+            if d["level"] == "full" and d.get("scheme") == "net_metering":
+                fields.insert(fields.index("advance")+1, "advance_net")
         if "segments" in fields and (self.guided or d["advanced"] == "advanced" or d["mode"] != "flat" or number(d["discount"])):
             fields.remove("segments")
         errors = {}
@@ -964,6 +1147,8 @@ class BillingOptions(config_entries.OptionsFlow):
         for key in fields:
             if key in choices:
                 schema[vol.Required(key, default=d.get(key, choices[key][0]))] = vol.In(choices[key])
+            elif key == "advance_net":
+                schema[vol.Optional(key, default=bool(d.get(key)))] = bool
             elif key in LOW_GRID:
                 schema[vol.Required(key, description={"suggested_value": d.get(key, "")})] = str
             else:

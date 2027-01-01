@@ -1,18 +1,50 @@
 # Configure EnergyCost
 
-**EnergyCost 1.4.0** · [Meters and later changes](meters.md) · [DEI walkthroughs](dei.md)
+**EnergyCost 1.5.0-rc.1** · [Release candidate · Testing and rollback](../MARKETPLACE.md#rc) · [Meters and later changes](meters.md) · [DEI walkthroughs](dei.md)
 
 First-time **Configure** opens the wizard directly. For an existing supply select **Edit plan and billing settings** first to reopen the full wizard. In 1.2.1 use **Billing mode → monthly** for rate changes and enter submeters as text.
 
-- Document version: 16
-- Last modified: 2026-12-31
+- Document version: 21
+- Last modified: 2027-01-01
+
+## Surplus settlement reminders
+
+For **live** supplies with automatic cycles, **net_metering** and **Carry forward energy credit**, open **Configure → Surplus settlement reminders**. Reminders are off by default. [Setup with screenshots](wizard.md#solar-alerts).
+
+EnergyCost checks the current estimated balance on refresh from 09:00 Athens time on each selected day. It posts at most once per supply and selected day for that settlement, even across restarts. A day spent entirely offline is skipped. Reminders appear in Home Assistant **Notifications**. Mobile push is optional. Turning reminders off does not cancel settlement.
+
+### Push to a phone or tablet
+
+Connect the [Home Assistant Companion App](https://companion.home-assistant.io/docs/notifications/notifications-basic/) to the same instance and grant notification permission. In **Developer Tools → Actions**, look for each device’s `notify.mobile_app_*` action. Reopen **Configure → Surplus settlement reminders**, enable **Show local notifications**, select devices under **Push to phones (optional)** and choose **Submit**. The field is hidden when no devices are available.
+
+No devices are selected by default. Clear all selections for local reminders only. Turning off **Show local notifications** also stops push and clears device selections. EnergyCost makes one attempt per selected device per reminder. If delivery fails, check **Notifications**. Newly selected devices start with the next reminder.
+
+Push includes the settlement date and estimated surplus in kWh. It omits the custom supply name. Depending on app settings, delivery may use external services and the message may appear on the lock screen.
+
+## Solar forecasts
+
+[Steps and screenshots](wizard.md#solar-cycles) cover **pv**, **net_metering** and **net_billing** with fixed rates per cycle, without time windows. Existing manual periods stay manual. To switch, select a start within the open period and supply matching readings and credit. In **manual**, set **Expected billing end**. If tracking starts on the first and the end is blank, the forecast runs through month end.
+
+**Forecast bill** preserves measured flows and projects only the remaining time. Import, export and production use the same complete days from the last 14 days. **average** requires at least 3. **rolling** and **weighted** use the latest 7 valid days, with weights 1 to 7 for the latter. The partial first day is excluded. **Forecast quality** shows **insufficient_history**, **preliminary** (3–6 days) or **estimated** (7+). **profile_days** counts valid days for the selected method. These indicate coverage, not guaranteed accuracy.
+
+**Forecast grid import**, **Forecast grid export**, **Forecast production**, **Forecast billable energy** and **Forecast credit kwh** show projected totals. For **net_billing** the bill forecast deducts estimated export value at your configured rate. The monthly budget stays before export credit. Monthly cost forecasts require a cycle aligned with the calendar month. Otherwise use the bill forecast.
+
+If a valid reading is missing around closing midnight (**Europe/Athens**), automatic carry stops. For **missing_boundary** or a meter reset, check the readings and set a new start with all three readings and the opening credit. CSV adds export, production, opening and carried credit, settlement and net cost where applicable.
+
+## Battery storage and net metering checks
+
+[Visual setup](wizard.md#storage) covers **live** direct grid meters without **Use time windows**. Two-sensor virtual meters remain for sites without storage. Forecasts use observed grid flows and production. They do not predict the battery schedule.
+
+On Protergia statements compare **Billable energy** with “Ύψος Κατανάλωσης”. “Χρεωστέα” can show the difference before previous credit. For example, 300 kWh net imports less 180 kWh opening credit leaves 120 kWh for supply. DEI’s carried surplus can include earlier credits. Use that amount once as next period’s opening credit. Do not add it again after automatic carry.
+
+CSV columns **period_surplus_kwh**, **credit_used_kwh**, **billable_kwh** and **credit_out_kwh** show new surplus, previous credit used, supply energy and actual carry after settlement. For non-monthly readings enter the actual periods manually. Check the billed day count as EnergyCost includes both dates.
 
 ## Virtual meters for solar without battery storage
 
 1. If you have a grid import register, keep using **Grid import meter**. Existing entries are unchanged. Avoid adding the same supply twice.
 2. For a new supply without grid registers, open **Settings → Devices & services → Add integration → EnergyCost**. Enable **Calculate virtual meters from load and solar power**, leave **Grid import meter** blank and select **Submit**.
 3. Select total site demand including self-consumption under **Whole-house power** and inverter AC output under **Solar AC power**. Use two distinct sensors in W or kW. A grid-side reading would subtract generation twice.
-4. Confirm the meter location and absence of storage. In **Configure → live → Manual / Current → Solar and time windows**, choose your **Solar setup** without time windows. For a new installation use 0 for **Opening meter reading**, **Export kWh** and **Generation kWh**. For later periods enter the opening values of **Virtual import**, **Virtual export** and **Virtual pv**, respectively.
+4. Confirm the meter location and absence of storage. In **Configure → live → Manual / Current → Solar and time windows**, choose your **Solar setup** without time windows. For a new installation use 0 for **Opening meter reading**, **Export kWh** and **Generation kWh**. For later manual periods enter the opening values of **Virtual import**, **Virtual export** and **Virtual pv**, respectively.
 
 Estimation starts when you add the supply. Outages, asynchronous readings and phase differences affect accuracy. Compare changes in both registers separately against your grid meter over the same interval.
 
@@ -21,7 +53,7 @@ Estimation starts when you add the supply. Outages, asynchronous readings and ph
 See [the new forms](wizard.md#ongoing-monitoring). Open **Plan source** for the local catalog or CSV, **Solar and time windows** for solar, **Cycle details, forecast and history** for cycle settings, and **Tiered pricing** for threshold plans. **Discounts, services and contract dates** contains additional terms. Existing populated fields keep their values when collapsed.
 
 1. Open **Settings → Devices & services → EnergyCost → Configure → live**. Select **Billing cycle → automatic**. Leave **Last billing day** blank for calendar months. If the consumption period ends on the 22nd, enter **22**. Check the last day of consumption on the bill. The issue date and payment deadline can differ. The setting is independent of **Prices change monthly**.
-2. Enter **Period start** and the cumulative **Opening meter reading** for that day. For 23 November through 22 December 2026, enter 23 November if this is the current bill. The next cycle starts on 23 December and closes on 22 January. For a day beyond the month length, billing closes on the last day. For a partial first bill start today with today's reading. A new setup with monthly rates or calendar tiers needs a baseline within the current calendar month too. Fixed pricing can start in the preceding month within the open cycle. Choose **deddie** or **meter** for dual zones. For solar, hourly windows or fixed reduced quantities use **manual** with no closing day, monthly updates or calendar tiers. Existing **custom** entries retain their original start day until you switch to **automatic**. Only **manual** uses **Expected billing end**.
+2. Enter **Period start** and the cumulative **Opening meter reading** for that day. For 23 November through 22 December 2026, enter 23 November if this is the current bill. The next cycle starts on 23 December and closes on 22 January. For a day beyond the month length, billing closes on the last day. For a partial first bill start today with today's reading. A new setup with monthly rates or calendar tiers needs a baseline within the current calendar month too. Fixed pricing can start in the preceding month within the open cycle. Choose **deddie** or **meter** for dual zones. For hourly windows or fixed reduced quantities use **manual** with no closing day, monthly updates or calendar tiers. Existing **custom** entries retain their original start day until you switch to **automatic**. Only **manual** uses **Expected billing end**.
 3. For variable plans enable **Prices change monthly** and enter final prices with **Discount** set to 0. Leave monthly changes off for fixed plans. **Tier threshold basis** supports **period** for one limit across the bill, **calendar** for a fresh limit each month, and **days30** for a limit proportional to billing days. For Γ1/Γ1Ν with 200 kWh per 30 days choose **threshold**, **days30** and 200. Over 45 days, 300 normal kWh exactly meets the limit. The current tier is provisional until closing.
 4. Use **Configure → Change monthly rates**. Choose a month, check rates, fixed fee and limit, select **Confirm these rates** and press **Submit**. You can schedule next month early. If paying late changes the price, open **On time payment and late rates** and complete every **Late** field including unchanged fees. The **On time payment** switch selects between both sets for the current month. It appears only for months with both sets of prices.
 5. Add **Rate status** to your dashboard. **previous** uses the last entered prices with an `estimated_rates` warning. **average** needs the preceding three confirmed months and keeps the latest threshold. With insufficient data or **unavailable**, `missing_rates` leaves kWh visible and withholds costs. Use **monthly** to enter confirmed prices manually. No online retrieval is performed.
@@ -103,9 +135,9 @@ Only immediate children are subtracted. For 600 kWh main, 360 kWh branch and 120
 
 ## Solar and timed supply
 
-Use **Solar setup** to choose none, pv, net_metering or net_billing. For solar, select different cumulative production and grid export meters. Enter opening kWh for live use or period kWh totals for closed bills. Without storage, self-use is production minus exports and site consumption is imports plus self-use.
+Use **Solar setup** to choose none, pv, net_metering or net_billing. For direct metering, select different cumulative production and grid export meters. Enter opening kWh for live use or period kWh totals for closed bills. Without storage, self-use is production minus exports and site consumption is imports plus self-use.
 
-- Net metering offsets imports by exports and previous credit in kWh. Enter the next credit manually after checking your bill. Network charges use imports. The YKO basis defaults to import under [Article 10](https://ypen.gov.gr/wp-content/uploads/2024/09/FEK-5074B_05_09_2024-net-billing.pdf). Use site only for a matching [contract calculation](https://www.deddie.gr/el/support/sychnes-erotiseis-apantiseis-gia-tin-efarmogi-energeiakou-sympsifismou-apo-aftoparagogous/).
+- Net metering offsets imports by exports and previous credit in kWh. For manual periods, check and enter the next credit yourself. Network charges use imports. The YKO basis defaults to import under [Article 10](https://ypen.gov.gr/wp-content/uploads/2024/09/FEK-5074B_05_09_2024-net-billing.pdf). Use site only for a matching [contract calculation](https://www.deddie.gr/el/support/sychnes-erotiseis-apantiseis-gia-tin-efarmogi-energeiakou-sympsifismou-apo-aftoparagogous/).
 - Net billing uses a manually supplied export rate or weighted average. Export value is separate. Net cost subtracts it from total. The budget tracks total before export credit.
 - **Time windows** accepts one row per interval. Enter day or wildcard, start, exclusive end, final €/kWh and measured kWh already in that window. For 100 kWh imported so far and 12 in a free window, enter 100 in **Total import since period start when entering windows** and `*;13:00;16:00;0;12` in the window field. An exact date overrides the daily pattern. Split overnight rules at 24:00. Use quarter-hour boundaries. Only the supply rate becomes zero.
 
@@ -119,7 +151,7 @@ Copy [blueprints](../examples/blueprints) to `/config/blueprints/automation/ener
 
 - Check `issue` on total, sensor units and the opening date if data is unavailable. For reset, confirm the new meter reading and start a fresh period. A missing CSV or invalid header leaves manual entry available.
 - Timed import requires flat pricing with no extra discount, no reduced-zone input and no net metering. Crossing a boundary splits usage by elapsed time. After a gap over 15 minutes with changed usage, re-enter measured totals. Stale source data may remain undetectable.
-- Advanced pricing can show `forecast_needs_profile`. Future euro estimates are withheld when a time or generation profile is missing. Batteries, virtual settlement and market-interval export compensation are outside this model.
+- Advanced pricing can show `forecast_needs_profile`. Future euro estimates are withheld when a time or generation profile is missing. Virtual settlement and market-interval export compensation are outside this model.
 - No automatic tariff updates. The wizard uses synthetic values. The Green case study includes real readings. Check actual billing days, fees, exemptions, rounding and rates before relying on a comparison.
 
 ## Reconcile a closed statement

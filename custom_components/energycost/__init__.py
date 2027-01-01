@@ -7,6 +7,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.service import async_register_admin_service
 from .cycles import export_csv
 from homeassistant.const import Platform
+from homeassistant.components import persistent_notification
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers import config_validation as cv
@@ -33,7 +34,7 @@ async def async_setup(hass, config):
         url = "/energycost-assets/energycost.js"
         module = Path(__file__).parent / "frontend" / "energycost.js"
         await hass.http.async_register_static_paths([StaticPathConfig(url, str(module), False)])
-        add_extra_js_url(hass, url + "?v=1.4.0")
+        add_extra_js_url(hass, url + "?v=1.5.0-rc.1")
     return True
 
 
@@ -55,6 +56,7 @@ async def async_unload_entry(hass, entry):
 
 
 async def async_remove_entry(hass, entry):
+    persistent_notification.async_dismiss(hass, f"energycost_settlement_{entry.entry_id}")
     await Store(hass, 1, f"energycost.{entry.entry_id}").async_remove()
 
 

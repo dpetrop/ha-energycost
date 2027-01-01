@@ -113,7 +113,12 @@
           "export_kwh": "Export kWh",
           "pv_meter": "Generation meter",
           "windows": "Time windows",
-          "yko_basis": "Net metering YKO basis (import or site consumption)"
+          "yko_basis": "Net metering YKO basis (import or site consumption)",
+          "carry_credit": "Carry forward energy credit",
+          "settlement_date": "Final settlement date (optional)"
+        },
+        "data_description": {
+          "settlement_date": "One-time last day of credit. Closes the period and starts the next day with zero credit. Leave blank unless confirmed by your contract."
         }
       },
       "statement": {
@@ -135,7 +140,8 @@
           "adjustment": "Other movements ±€",
           "actual_payable": "Actual payable ±€",
           "changes": "Dated rate changes",
-          "grid_round": "Transmission and network rounding"
+          "grid_round": "Transmission and network rounding",
+          "advance_net": "Deduct advance before VAT"
         }
       },
       "review": {
@@ -300,7 +306,10 @@
           "monthly": "Change monthly rates",
           "charges": "Update regulated charges and fees",
           "meters": "Manage submeters",
-          "history": "Compare a previous bill"
+          "history": "Compare a previous bill",
+          "solar_credit": "Correct opening energy credit",
+          "settlement_alert": "Surplus settlement reminders",
+          "battery": "Battery storage"
         }
       },
       "catalog": {
@@ -357,7 +366,54 @@
           "export_kwh": "Export kWh",
           "pv_meter": "Generation meter",
           "windows": "Time windows",
-          "yko_basis": "Net metering YKO basis (import or site consumption)"
+          "yko_basis": "Net metering YKO basis (import or site consumption)",
+          "carry_credit": "Carry forward energy credit",
+          "settlement_date": "Final settlement date (optional)"
+        },
+        "data_description": {
+          "settlement_date": "One-time last day of credit. Closes the period and starts the next day with zero credit. Leave blank unless confirmed by your contract."
+        }
+      },
+      "solar_credit": {
+        "title": "Correct opening energy credit",
+        "description": "Replace the opening credit for the period starting {start}. Enter the full amount, not the difference. Saved bills stay unchanged.",
+        "data": {
+          "credit": "Opening credit (kWh)"
+        }
+      },
+      "settlement_alert": {
+        "title": "Surplus settlement reminders",
+        "description": "Final settlement date · {date}. Set this date in Edit plan and billing settings. Home Assistant checks at 09:00 Athens time or later the same day. Only a positive current surplus qualifies. Phone selection appears only when notify.mobile_app_* actions are available.",
+        "data": {
+          "settlement_alert": "Show local notifications",
+          "alert_days": "Days before settlement",
+          "alert_min": "Minimum surplus (kWh)",
+          "alert_language": "Notification language",
+          "alert_phones": "Push to phones (optional)"
+        },
+        "data_description": {
+          "alert_days": "Separate with commas. Include 0 for settlement day.",
+          "alert_phones": "Enable local notifications. Leave empty for local only. The date and kWh may appear on the lock screen."
+        }
+      },
+      "battery": {
+        "title": "Battery storage",
+        "description": "AC means inverter output already includes discharge. DC means panel production before storage. Choose energy for two cumulative meters or power for one signed sensor. Off removes battery tracking.",
+        "data": {
+          "point": "Production measurement point",
+          "source": "Battery readings"
+        }
+      },
+      "battery_meters": {
+        "title": "Battery meters",
+        "description": "Period from {start}. For energy enter opening readings in kWh. For power enter kWh already charged and discharged since that date each time you save. Power estimates exclude gaps. DC estimates exclude conversion losses.",
+        "data": {
+          "charge": "Total charge",
+          "discharge": "Total discharge",
+          "power": "Signed battery power",
+          "direction": "Positive power means",
+          "charge_start": "Charge baseline (kWh)",
+          "discharge_start": "Discharge baseline (kWh)"
         }
       }
     },
@@ -379,7 +435,17 @@
       "catalog_cycle": "Match Prices change monthly to the selected plan. Use Manual / Current for other terms.",
       "invalid_child": "Check the energy sensor, parent and opening reading. Avoid duplicate meters or loops.",
       "catalog_special": "Use Manual / Current for solar or time windows.",
-      "virtual_scheme": "Select a solar setup without time windows for virtual meters."
+      "virtual_scheme": "Select a solar setup without time windows for virtual meters.",
+      "invalid_credit": "Enter non-negative kWh. Reopen if the period changed.",
+      "use_credit": "Keep the original seed here. Use Correct opening energy credit for the current period.",
+      "invalid_alert": "Enter up to 12 whole days from 0 to 365 separated by commas, and a non-negative kWh threshold.",
+      "missing_settlement": "Set Final settlement date to today or a future date and enable Carry forward energy credit first.",
+      "invalid_phone": "Select an available phone.",
+      "invalid_battery": "Check distinct battery sensors, units, period and initial kWh.",
+      "battery_site": "DC estimates cannot be used for site-based YKO. Check the bill."
+    },
+    "abort": {
+      "invalid_battery": "Check distinct battery sensors, units, period and initial kWh."
     }
   },
   "services": {

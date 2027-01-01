@@ -1,4 +1,4 @@
-"""Manual settlement rules for a single Greek supply without battery flows."""
+"""Manual settlement rules for a single Greek supply with optional storage."""
 from datetime import date, datetime
 from decimal import Decimal as D
 from functools import lru_cache
@@ -116,16 +116,22 @@ def timed_cost(p, usage, now, store):
     return amount, free
 
 
-def balance(imported, exported, production, scheme, credit, price):
-    if min(imported, exported, production, credit, price) < 0 or exported > production:
+def balance(imported, exported, production, scheme, credit, price, *, dc=False):
+    if min(imported, exported, production, credit, price) < 0 or (not dc and exported > production):
         raise ValueError("Inconsistent PV readings")
     own = production - exported
     result = {"grid_import": imported, "grid_export": exported, "production": production,
               "self_consumption": own, "site_consumption": imported+own,
               "billable_energy": imported}
+    if dc:
+        # Raw DC generation does not establish site use without the battery deltas.
+        result.pop("site_consumption")
+        result.pop("self_consumption")
     if scheme == "net_metering":
         net = imported-exported-credit
-        result.update(billable_energy=max(net, D(0)), credit_kwh=max(-net, D(0)))
+        result.update(billable_energy=max(net, D(0)), credit_kwh=max(-net, D(0)),
+                      credit_used=min(credit, max(imported-exported, D(0))),
+                      period_surplus=max(exported-imported, D(0)))
     elif scheme == "net_billing":
         result["export_value"] = exported*price
     return result

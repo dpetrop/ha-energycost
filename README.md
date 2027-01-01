@@ -1,15 +1,21 @@
-# EnergyCost for Home Assistant · 1.4.0
+# EnergyCost for Home Assistant · 1.5.0-rc.1
 
 <!-- ha-marketplace:exclude-start -->
-Document version: 18<br>
-Last modified: 2026-12-31
+Document version: 22<br>
+Last modified: 2027-01-01
 
 <img src="custom_components/energycost/brand/icon.png" width="88" alt="EnergyCost">
 
 [![Open EnergyCost in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=dpetrop&repository=ha-energycost&category=integration)
 
-[English](README.md) · [Ελληνικά](README.el.md) · [Marketplace](MARKETPLACE.md) · [Release notes](https://github.com/dpetrop/ha-energycost/releases/latest)
+[English](README.md) · [Ελληνικά](README.el.md) · [Marketplace](MARKETPLACE.md) · [Release notes](https://github.com/dpetrop/ha-energycost/releases/tag/v1.5.0-rc.1)
 <!-- ha-marketplace:exclude-end -->
+
+[Release candidate · Testing and rollback](MARKETPLACE.md#rc)
+
+[Solar cycles and bill forecasts](docs/wizard.md#solar-cycles) · Local estimates and opening credit corrections.
+
+[Battery storage and net metering](docs/wizard.md#storage)
 
 [Virtual grid meters from two power sensors without YAML](docs/guide.md) for solar installations without storage.
 
@@ -74,5 +80,7 @@ language: en
 [Full setup and Shelly example](docs/guide.md) · [Native HA cards](examples/dashboards/native.yaml) · [Local tariff template](examples/energycost.csv) · [Notification blueprints](examples/blueprints)
 
 ## Privacy and accuracy
+
+Optional [settlement reminders](docs/wizard.md#solar-alerts) stay in Home Assistant unless you select a mobile device. Push sends the date and estimated kWh through the Companion App.
 
 EnergyCost calculates locally. HA stores settings, meter readings and derived costs. Backups and Recorder history can contain these. Never post raw bills, credentials, full configurations, logs, location data or screenshots with identifiers. Reproduce problems with synthetic readings. Review the [limitations](docs/guide.md#limitations) before comparing bills. The result is an estimate. [MIT license](LICENSE) covers the project code.

@@ -2,14 +2,18 @@
 from time import monotonic
 from datetime import date, timedelta
 from decimal import Decimal
+from homeassistant.components import persistent_notification
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.core import callback
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_change, async_track_time_interval
 from homeassistant.util import dt as dt_util
 
+from .dual import ATHENS
+from .reminders import reminder, content, mark_sent, send_push
 from .virtual import sample, watts, register_kwh
 from .billing import LOW_GRID, MOVEMENTS, number, signed
 from .settlement import settle
+from .solar_cycles import supported
 from .solar import windows, slot
 from .live import update
 from .cycles import enabled
@@ -25,6 +29,9 @@ GROUPS = {
 
 async def async_setup_entry(hass, entry, async_add_entities):
     p = entry.options
+    notification_id = f"energycost_settlement_{entry.entry_id}"
+    if not p.get("settlement_alert"):
+        persistent_notification.async_dismiss(hass, notification_id)
     meter = entry.data["meter"]
     rate = Metric(entry, "supply_rate", "EUR/kWh")
     raw_rate = p.get("rate", entry.data.get("rate"))
@@ -54,6 +61,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
         if p.get("reconcile"):
             for key in (*MOVEMENTS, "payable"):
                 metrics[key] = Metric(entry, key, "EUR")
+            if p.get("advance_net"):
+                metrics["advance_vat"] = Metric(entry, "advance_vat", "EUR")
             if p.get("actual_payable"):
                 metrics["payable_difference"] = Metric(entry, "payable_difference", "EUR")
         if p.get("grid_round") == "combined":
@@ -68,10 +77,20 @@ async def async_setup_entry(hass, entry, async_add_entities):
                     "site_consumption", "billable_energy"):
             metrics[key] = Metric(entry, key, "kWh")
         if scheme == "net_metering":
-            metrics["credit_kwh"] = Metric(entry, "credit_kwh", "kWh")
+            for key in ("credit_kwh", "credit_used", "period_surplus"):
+                metrics[key] = Metric(entry, key, "kWh")
         if scheme == "net_billing":
             for key in ("export_value", "net_cost"):
                 metrics[key] = Metric(entry, key, "EUR")
+    if supported(p) and p.get("battery"):
+        for key in ("battery_charge", "battery_discharge"):
+            metrics[key] = Metric(entry, key, "kWh")
+        pv_meters.extend(p["battery"][k] for k in ("power", "charge", "discharge") if k in p["battery"])
+    if supported(p):
+        for key in ("grid_import", "grid_export", "production", "billable_energy", "credit_kwh"):
+            if key != "credit_kwh" or scheme == "net_metering":
+                metrics["forecast_" + key] = Metric(entry, "forecast_" + key, "kWh")
+        metrics["forecast_quality"] = Metric(entry, "forecast_quality", None)
     if p.get("windows"):
         metrics["free_energy"] = Metric(entry, "free_energy", "kWh")
         if live:
@@ -127,6 +146,11 @@ async def async_setup_entry(hass, entry, async_add_entities):
         except ValueError as err:
             values.clear()
             reason = str(err)
+            if live and supported(p):
+                if "solar_cycle" in runtime["data"]:
+                    runtime["data"]["solar_cycle"]["gap"] = True
+                values["forecast_quality"] = ("missing_boundary" if reason.startswith("Missing midnight")
+                                              else "check_meters")
             if live and enabled(p) and reason.startswith("Missing midnight"):
                 values["rate_status"] = "missing_boundary"
             if live and enabled(p) and "cycle_state" in runtime["data"]:
@@ -136,6 +160,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
                                       if runtime["data"].get("dual", {}).get("gap")
                                       else "unavailable_data")
         if live:
+            if supported(p):
+                metrics["forecast_quality"]._attr_extra_state_attributes = dict(runtime["cycle"])
             if reason or not values:
                 runtime["data"].setdefault("log", {})["gap"] = True
             values["data_quality"] = ("reset" if runtime["data"].get("log", {}).get("reset")
@@ -148,9 +174,9 @@ async def async_setup_entry(hass, entry, async_add_entities):
                 bills = runtime["data"].get("bills", [])
                 last = bills[-1] if bills else {}
                 actual = last.get("actual")
-                amount = last.get("charges", {}).get("total")
+                amount = last.get("charges", {}).get("net_cost", last.get("charges", {}).get("total"))
                 metrics["rate_status"]._attr_extra_state_attributes = {
-                    "retained_bills": len(bills), "previous_total": amount, "actual": actual,
+                    "previous_credit_out": last.get("credit_out"), "retained_bills": len(bills), "previous_total": amount, "actual": actual,
                     "difference": str(Decimal(amount)-Decimal(actual)) if amount and actual else None,
                     **runtime["cycle"]}
             missing = [key for key in ("energy_today", "energy_yesterday", "energy_week",
@@ -179,6 +205,24 @@ async def async_setup_entry(hass, entry, async_add_entities):
                     values[key] = rules[idx][3] if idx >= 0 else number(p["rate"])
                 runtime["free_energy_now"] = values["current_price"] == 0
             new_checkpoint = False
+            if p.get("settlement_alert"):
+                credit = values.get("credit_kwh")
+                action, days = reminder(p, runtime["data"], dt_util.now(ATHENS), credit)
+                if action == "dismiss" and runtime.get("alert_visible", True):
+                    persistent_notification.async_dismiss(hass, notification_id)
+                    runtime["alert_visible"] = False
+                elif action == "notify":
+                    final = p["settlement_date"]
+                    title, message = content(entry.title, final, days, credit, p["alert_language"])
+                    persistent_notification.async_create(hass, message, title, notification_id)
+                    mark_sent(runtime["data"], final, days)
+                    if p.get("alert_phones"):
+                        # Do not expose a user-defined supply name on the lock screen.
+                        _, body = content("EnergyCost", final, days, credit, p["alert_language"])
+                        for target in set(p["alert_phones"]):
+                            hass.async_create_task(send_push(hass.services, target, title, body))
+                    runtime["alert_visible"] = True
+                    new_checkpoint = True
             if enabled(p) and runtime["cycle"]:
                 checkpoint = (runtime["cycle"]["period_start"], runtime["cycle"]["price_month"])
                 if checkpoint != runtime.get("checkpoint"):
@@ -204,7 +248,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
         metrics["total"]._attr_extra_state_attributes = {
             "reduced_source": p.get("zone"),
             "allocation_issue": allocation_issue, "contract_end": p.get("valid_until") or None,
-            "period_start": p["start"], "level": p["level"], "issue": reason,
+            "scheme": scheme, "period_start": p["start"], "level": p["level"], "issue": reason,
             "period_end": p.get("end") or dt_util.now().date().isoformat(),
             "rate_changes": len((p.get("changes") or "").strip().splitlines()),
             **runtime["cycle"],
@@ -223,7 +267,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
         entry.async_on_unload(async_track_state_change_event(hass, watched, refresh))
     entry.async_on_unload(async_track_time_change(hass, refresh, hour=0, minute=0, second=0))
     if live:
-        entry.async_on_unload(async_track_time_interval(hass, refresh, timedelta(minutes=1 if p.get("windows") else 5)))
+        entry.async_on_unload(async_track_time_interval(hass, refresh, timedelta(seconds=30 if "power" in p.get("battery", {}) else 60 if p.get("windows") else 300)))
 
 
 class Metric(SensorEntity):
@@ -234,6 +278,10 @@ class Metric(SensorEntity):
         self._attr_name = f"{entry.title} {key.replace('_', ' ').capitalize()}"
         self._attr_native_unit_of_measurement = unit
         self._attr_icon = "mdi:lightning-bolt" if unit == "kWh" else "mdi:currency-eur"
+        if key == "forecast_quality":
+            self._attr_icon = "mdi:chart-line"
+        if unit == "kWh" and key.startswith("forecast_"):
+            self._attr_suggested_display_precision = 2
 
     @callback
     def set_value(self, value):

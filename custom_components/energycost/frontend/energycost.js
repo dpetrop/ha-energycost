@@ -1,4 +1,4 @@
-// EnergyCost 1.4.0 · self-contained Lovelace cards
+// EnergyCost 1.5.0-rc.1 · self-contained Lovelace cards
 const names = {
   summary: ["Monthly energy", "Ενέργεια μήνα"],
   bill: ["Bill breakdown", "Ανάλυση λογαριασμού"],
@@ -154,7 +154,7 @@ class EnergyCard extends HTMLElement {
           lines.filter(([k])=>val(k)!=null).map(([k,a,b])=>row(tr(a,b),eur(k))).join("")+"</details>";
       }
       if(val("payable")!=null){
-        for(const [key,en,el] of [["deposit","Deposit","Εγγύηση"],["refund","Deposit refund (−)","Επιστροφή εγγύησης (−)"],["advance","Advances (−)","Έναντι (−)"],["balance","Previous balance","Προηγούμενο υπόλοιπο"],["adjustment","Adjustments","Λοιπές κινήσεις"]]){
+        for(const [key,en,el] of [["deposit","Deposit","Εγγύηση"],["refund","Deposit refund (−)","Επιστροφή εγγύησης (−)"],["advance","Advances (−)","Έναντι (−)"],["advance_vat","VAT on advance (−)","ΦΠΑ έναντι (−)"],["balance","Previous balance","Προηγούμενο υπόλοιπο"],["adjustment","Adjustments","Λοιπές κινήσεις"]]){
           if(Number(val(key)))body+=row(tr(en,el),eur(key));
         }
         body+=row(tr("Amount payable","Πληρωτέο"),eur("payable"));
@@ -163,16 +163,23 @@ class EnergyCard extends HTMLElement {
       if(val("difference")!=null)body+=row(tr("Estimate − actual","Εκτίμηση − πραγματικό"),eur("difference"));
       if(val("forecast_bill")!=null)body+=row(tr("Forecast bill","Πρόβλεψη λογαριασμού")+
         (meta.expected_end?" · "+meta.expected_end:""),eur("forecast_bill"));
-      body+=hint(tr("Estimate before export credit","Εκτίμηση πριν την πίστωση εξαγωγής"));
+      if(meta.scheme==="net_billing")body+=hint(tr("Estimate before export credit","Εκτίμηση πριν την πίστωση εξαγωγής"));
+      if(meta.scheme==="net_metering")body+=hint(tr("Supply estimate after energy offset","Εκτίμηση προμήθειας μετά τον ενεργειακό συμψηφισμό"));
     }
     if(this.kind==="solar"){
       body=grid([[tr("Production","Παραγωγή"),kwh("production"),"orange"],[tr("Self-use","Ιδιοκατανάλωση"),kwh("self_consumption"),"mint"],
         [tr("Export","Εξαγωγή"),kwh("grid_export"),"blue"]]);
       for(const [key,en,gr] of [["grid_import","Grid import","Απορρόφηση"],["site_consumption","Site usage","Κατανάλωση εγκατάστασης"],
-        ["billable_energy","Billable energy","Χρεώσιμη ενέργεια"],["credit_kwh","Surplus","Πλεόνασμα"],
+        ["billable_energy","Billable energy","Χρεώσιμη ενέργεια"],["period_surplus","New surplus","Νέο πλεόνασμα"],
+        ["credit_used","Prior credit used","Χρήση προηγούμενης πίστωσης"],["credit_kwh","Remaining credit","Υπόλοιπο πίστωσης"],
+        ["battery_charge","Battery charge","Φόρτιση μπαταρίας"],["battery_discharge","Battery discharge","Εκφόρτιση μπαταρίας"],
         ["export_value","Export credit","Πίστωση"],["net_cost","Net cost","Καθαρό κόστος"]]){
         if(val(key)!=null)body+=row(tr(en,gr),["export_value","net_cost"].includes(key)?eur(key):kwh(key));
       }
+      if(meta.battery_status==="check_battery")body+=hint(tr("Check battery readings","Έλεγξε τις μετρήσεις μπαταρίας"));
+      if(meta.battery_point==="dc")body+=hint(tr("Estimated use before conversion losses","Εκτίμηση πριν από απώλειες μετατροπής"));
+      if(meta.profile_days!=null)body+=row(tr("Complete days for forecast","Πλήρεις ημέρες για πρόβλεψη"),meta.profile_days);
+      if(val("forecast_bill")!=null)body+=row(tr("Estimated bill","Εκτίμηση λογαριασμού"),eur("forecast_bill"));
       body+=period;
     }
     if(this.kind==="price"){

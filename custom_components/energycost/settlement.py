@@ -2,8 +2,12 @@
 from datetime import date
 from decimal import Decimal as D
 
-from .billing import bill, money, number, statement
-from .solar import balance, timed_cost
+if __package__:
+    from .billing import bill, money, number, statement
+    from .solar import balance, timed_cost
+else:
+    from billing import bill, money, number, statement
+    from solar import balance, timed_cost
 
 
 def active(p):
@@ -34,7 +38,8 @@ def settle(p, usage, end, now, data, read):
             log["last"] = str(value)
             flows[name] = value - number(baseline[2])
         extra = balance(usage, flows["export"], flows["pv"], scheme,
-                        number(p.get("credit") or 0), number(p.get("sell_rate") or 0))
+                        number(p.get("credit") or 0), number(p.get("sell_rate") or 0),
+                        dc=p.get("battery", {}).get("point") == "dc")
     amount = None
     if p.get("windows"):
         amount, free = timed_cost(p, usage, now, data.setdefault("windows", {}))

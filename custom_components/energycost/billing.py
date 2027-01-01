@@ -90,7 +90,7 @@ def money(value):
 
 MOVEMENTS = ("deposit", "refund", "advance", "balance", "adjustment")
 STATEMENT = (*MOVEMENTS, "misc", "actual_payable", "segments", "kind", "vat_round", "band_round",
-             "changes", "grid_round")
+             "changes", "grid_round", "advance_net")
 LOW_GRID = ("low_yko1", "low_yko2", "low_yko3")
 
 
@@ -109,6 +109,15 @@ def statement(p, values):
         values[key] = money(parse(p.get(key) or 0))
     values["payable"] = (values["total"] + values["deposit"] - values["refund"]
                          - values["advance"] + values["balance"] + values["adjustment"])
+    if p.get("advance_net"):
+        if p.get("level") != "full" or not values["advance"]:
+            raise ValueError("A net advance requires a full statement and a positive amount")
+        # Recompute tax on the remaining taxable base, preserving period cost.
+        base = values["supply"] + values["regulated"] + values["excise"] - values["advance"]
+        rounding = ROUND_HALF_UP if p.get("vat_round") == "nearest" else ROUND_DOWN
+        due_vat = (base * number(p["vat_pct"]) / 100).quantize(D(".01"), rounding=rounding)
+        values["advance_vat"] = values["vat"] - due_vat
+        values["payable"] -= values["advance_vat"]
     if p.get("actual_payable"):
         values["payable_difference"] = values["payable"] - signed(p["actual_payable"])
 

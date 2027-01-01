@@ -3,7 +3,9 @@ from calendar import monthrange
 from datetime import date, timedelta
 from decimal import Decimal as D
 
+from .solar_cycles import supported, update_solar
 from .virtual import register_kwh
+from .battery import track
 from .billing import bill, money, number
 from .cycles import KEYS, advance, compute, enabled, forecast_cost
 from .settlement import active, settle
@@ -33,7 +35,8 @@ def update(hass, entry, now, nodes, values):
     p, runtime = entry.options, entry.runtime_data
     data = runtime["data"]
     root = entry.data["meter"]
-    if enabled(p):
+    solar = supported(p)
+    if enabled(p) or solar:
         now = now.astimezone(ATHENS)
     today = now.date()
     start = date.fromisoformat(p["start"])
@@ -81,7 +84,18 @@ def update(hass, entry, now, nodes, values):
         pricing = dict(p, low_kwh=format(low, "f"))
     warning = None
     month_low = low
-    if enabled(p):
+    if solar:
+        if entry.data.get("solar_power"):
+            export, pv = (register_kwh(runtime, k) for k in ("export", "pv"))
+        else:
+            export, pv = (reading(hass.states.get(p[k])) for k in ("export_meter", "pv_meter"))
+        start, usage_total = update_solar(p, data, now, (current, export, pv), opening,
+                                          values, runtime["cycle"])
+        track(p.get("battery"), runtime, now, start.isoformat(), hass.states.get,
+              values, runtime["cycle"])
+        opening = current - usage_total
+        runtime["rate"] = number(p["rate"])
+    elif enabled(p):
         start, edge, rows, usage_total, reduced = advance(p, data, now, usage_total, low or D(0))
         state_cycle = data["cycle_state"]
         opening = current - usage_total
@@ -121,7 +135,7 @@ def update(hass, entry, now, nodes, values):
     values["consumption"] = usage_total
     starts = dict(log["starts"])
     starts[start.isoformat()] = str(opening)
-    if enabled(p) and state_cycle.get("month"):
+    if not solar and enabled(p) and state_cycle.get("month"):
         starts[state_cycle["month"]] = str(current-D(state_cycle["last"]["total"])+D(state_cycle["month_base"]))
     # Recent completed days require readings on both sides of each interval.
     recent = {}
@@ -143,6 +157,10 @@ def update(hass, entry, now, nodes, values):
         if usage < 0:
             continue
         values[f"energy_{key}"] = usage
+        if key == "month" and solar:
+            if day == start:
+                values["month_cost"] = values["total"]
+            continue
         if key == "month" and (day >= start or enabled(p)):
             values["month_cost"] = values["total"] if day == start else estimate(p, day, today, usage, month_low if enabled(p) else None)
             future = project(now, day, month_end, usage, starts, mode)
@@ -172,6 +190,8 @@ def update(hass, entry, now, nodes, values):
         runtime["quality"] = "ready"
     if p.get("billing_day") or p.get("cycle") == "custom":
         runtime["quality"] = "ready"
+    if solar:
+        runtime["quality"] = values["forecast_quality"]
     if warning:
         runtime["quality"] = warning
     budget = number(data.get("budget", 0))
@@ -183,7 +203,7 @@ def update(hass, entry, now, nodes, values):
         forecast = values.get("forecast_month_cost")
         if forecast is not None:
             runtime["budget_at_risk"] = forecast > budget
-    if p.get("cycle_end"):
+    if not solar and p.get("cycle_end"):
         end = date.fromisoformat(p["cycle_end"])
         if today <= end:
             predicted = project(now, start, end, usage_total, starts, mode)

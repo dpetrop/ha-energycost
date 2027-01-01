@@ -238,7 +238,9 @@ def export_csv(history):
     stream = StringIO()
     writer = csv.writer(stream)
     writer.writerow(["bill_start", "bill_end", "scope", "from", "to", "normal_kwh",
-                     "reduced_kwh", *KEYS, "status", "bill_eur", "actual_eur", "original_eur", "on_time"])
+                     "reduced_kwh", *KEYS, "status", "bill_eur", "actual_eur", "original_eur", "on_time",
+                     "solar_scheme", "export_kwh", "generation_kwh", "credit_in_kwh",
+                     "credit_out_kwh", "settlement", "net_cost_eur", "credit_used_kwh", "period_surplus_kwh", "billable_kwh"])
     for item in history:
         for i, row in enumerate(item["rows"]):
             writer.writerow([item["start"], item["end"], item["level"], row["start"], row["end"],
@@ -246,5 +248,9 @@ def export_csv(history):
                              "" if i else item["charges"].get("total", ""),
                              "" if i else item.get("actual", ""),
                              "" if i else item.get("original", {}).get("charges", {}).get("total", ""),
-                             row.get("paid", "")])
+                             row.get("paid", ""), item.get("scheme", ""),
+                             item["charges"].get("grid_export", ""), item["charges"].get("production", ""),
+                             item.get("credit_in", ""), item.get("credit_out", ""), item.get("settlement", ""),
+                             item["charges"].get("net_cost", ""), item["charges"].get("credit_used", ""),
+                             item["charges"].get("period_surplus", ""), item["charges"].get("billable_energy", "")])
     return stream.getvalue()

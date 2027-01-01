@@ -1,15 +1,21 @@
-# EnergyCost για Home Assistant · 1.4.0
+# EnergyCost για Home Assistant · 1.5.0-rc.1
 
 <!-- ha-marketplace:exclude-start -->
-Document version: 17<br>
-Last modified: 2026-12-31
+Document version: 21<br>
+Last modified: 2027-01-01
 
 <img src="custom_components/energycost/brand/icon.png" width="88" alt="EnergyCost">
 
 [![Άνοιγμα του EnergyCost στο Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=dpetrop&repository=ha-energycost&category=integration)
 
-[English](README.md) · [Ελληνικά](README.el.md) · [Marketplace](MARKETPLACE.md) · [Σημειώσεις έκδοσης](https://github.com/dpetrop/ha-energycost/releases/latest)
+[English](README.md) · [Ελληνικά](README.el.md) · [Marketplace](MARKETPLACE.md) · [Σημειώσεις έκδοσης](https://github.com/dpetrop/ha-energycost/releases/tag/v1.5.0-rc.1)
 <!-- ha-marketplace:exclude-end -->
+
+[Υποψήφια έκδοση · Δοκιμή και επαναφορά](MARKETPLACE.md#rc-el)
+
+[Αυτόματοι κύκλοι και πρόβλεψη με φωτοβολταϊκά](docs/wizard.el.md#solar-cycles) · Τοπικός υπολογισμός και διόρθωση πίστωσης.
+
+[Μπαταρία και ενεργειακός συμψηφισμός](docs/wizard.el.md#storage)
 
 [Εικονικοί μετρητές από δύο αισθητήρες ισχύος χωρίς YAML](docs/guide.el.md) για φωτοβολταϊκά χωρίς μπαταρία.
 
@@ -74,5 +80,7 @@ language: el
 [Αναλυτικές οδηγίες και παράδειγμα Shelly](docs/guide.el.md) · [Native κάρτες HA](examples/dashboards/native.yaml) · [Υπόδειγμα CSV](examples/energycost.csv) · [Ειδοποιήσεις](examples/blueprints)
 
 ## Απόρρητο και ακρίβεια
+
+Οι [υπενθυμίσεις εκκαθάρισης](docs/wizard.el.md#solar-alerts) είναι προαιρετικές. Αν επιλέξεις κινητό, το Home Assistant στέλνει την ημερομηνία και τις εκτιμώμενες kWh μέσω του Companion App.
 
 Οι υπολογισμοί γίνονται τοπικά. Το HA διατηρεί ρυθμίσεις, μετρήσεις και υπολογισμένα κόστη που μπορεί να περιλαμβάνονται σε αντίγραφα ασφαλείας και στο Recorder. Μη δημοσιεύεις λογαριασμούς, κωδικούς, πλήρεις ρυθμίσεις, logs, τοποθεσία ή εικόνες με αναγνωριστικά. Χρησιμοποίησε συνθετικά δεδομένα για την αναπαραγωγή προβλημάτων. Το αποτέλεσμα είναι εκτίμηση. Διάβασε τους [περιορισμούς](docs/guide.el.md#περιορισμοί) πριν συγκρίνεις ποσά. Η [άδεια MIT](LICENSE) αφορά τον κώδικα του έργου.

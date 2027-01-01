@@ -1,11 +1,11 @@
 # EnergyCost · Visual setup guide
 
-**EnergyCost 1.3.0** · [Meters and later changes](meters.md) · [DEI walkthroughs](dei.md)
+**EnergyCost 1.5.0-rc.1** · [Release candidate · Testing and rollback](../MARKETPLACE.md#rc) · [Meters and later changes](meters.md) · [DEI walkthroughs](dei.md)
 
 First-time **Configure** opens the wizard directly. For an existing supply select **Edit plan and billing settings** first to reopen the full wizard. In 1.2.1 use **Billing mode → monthly** for rate changes and enter submeters as text.
 
-- Document version: 9
-- Last modified: 2026-12-30
+- Document version: 14
+- Last modified: 2027-01-01
 
 **Tracking a meter?** Start with [live settings](#ongoing-monitoring). The numbered example checks a finished bill. To update a price, jump to [monthly prices](#monthly-prices).
 
@@ -154,6 +154,64 @@ For **live → pv** select distinct generation and export sensors. Enter their o
 For **closed → pv** enter totals for the period. Generation of 180 kWh and exports of 60 kWh give 120 kWh of self-use without battery flows.
 
 [![Solar on a closed bill](images/wizard/en/solar-closed.png)](images/wizard/en/solar-closed.png)
+
+<a id="solar-cycles"></a>
+
+### Automatic solar billing
+
+Open **Settings → Devices & services → EnergyCost → Configure → Edit plan and billing settings**. First setup opens the wizard directly. Choose **live → Manual / Current → Solar and time windows → net_metering**. Leave **Use time windows** off.
+
+In **Live tracking** choose **automatic**. Leave **Last billing day** blank for calendar months. Enter 26 only if bills consistently close on the 26th. The next cycle runs from the 27th through the 26th. **Cycle details, forecast and history** sets the forecast method and retention (1–60 months).
+
+[![Automatic solar billing · live](images/solar-live-en.png)](images/solar-live-en.png)
+
+For **net_metering**, enable **Carry forward energy credit** if your contract allows it. With 500 kWh imported, 800 exported and zero opening credit, 300 kWh carry forward. When disabled, the next period starts at zero. **Final settlement date** closes the period once at the end of that day and clears carry-over. Only enter a date confirmed by your contract.
+
+[![Automatic solar billing · virtual-special](images/solar-virtual-special-en.png)](images/solar-virtual-special-en.png)
+
+Use **Configure → Correct opening energy credit** to replace the entire opening credit of the current period. Closed bills stay unchanged. These screenshots use virtual meters. Direct setups also select export and production sensors.
+
+[![Automatic solar billing · credit](images/solar-credit-en.png)](images/solar-credit-en.png)
+
+<a id="storage"></a>
+
+### Battery with direct meters
+
+1. Configure **live** solar without time windows. For Huawei Solar with SUN2000 and LUNA2000, check units and direction first. Select **Grid import meter** (for example **power_meter_consumption**), **Grid export meter** (**power_meter_exported**) and **Generation meter** for AC output (**inverter_total_yield**). Names vary. Compare changes with the utility meter.
+2. After saving, open **Configure → Battery storage**. Choose **ac** when inverter output already accounts for the battery. Use **dc** only for production upstream of storage, such as **inverter_total_dc_input_energy**. DC estimates exclude conversion losses and cannot support site-based YKO.
+
+![AC and cumulative meters](images/solar-battery-en.png)
+
+3. Prefer **energy → Submit**. Choose separate cumulative **Total charge** and **Total discharge** sensors such as **batteries_total_charge** and **batteries_total_discharge**. Enter their readings at period start in **Charge baseline (kWh)** and **Discharge baseline (kWh)**. Both readings of 100 are examples. Select **Submit**.
+
+![Opening readings](images/solar-battery-meters-en.png)
+
+4. Alternatively select **power** with **batteries_charge_discharge_power** in W or kW. Set **Positive power means** to **charge** if charging is positive, otherwise **discharge**. Both baselines now mean kWh already charged and discharged since period start each time you save. After a gap or restart, re-enter updated totals if **check_battery** appears. Select **off** to disable tracking. Recheck settings after changing the start or meters.
+5. With 5 kWh imported, 20 generated and 2 exported, AC site use is 23 kWh. DC production with 8 charged and 7 discharged gives approximately 22 kWh. Grid billing uses the same imports and exports. Estimated self-use cannot distinguish the source of stored energy.
+
+![Bill and solar cards after offset](images/solar-storage-cards-en.png)
+
+### Advances before VAT
+
+For **closed → full** with **net_metering** and **Reconcile statement**, enter a positive amount in **Previous advances to deduct €**. Enable **Deduct advance before VAT** only if the advance reduces the taxable base at the same rate. At 6% VAT a €20 advance reduces payable by €21.20. Period cost stays unchanged. Leave unchecked for VAT-inclusive advances.
+
+[Statement reconciliation screenshot](images/solar-statement-en.png)
+
+<a id="solar-alerts"></a>
+
+### Reminder before final settlement
+
+1. Open **Settings → Devices & services → EnergyCost → Configure → Edit plan and billing settings**. Go to **Virtual solar readings** or **Solar and time-of-use rates**, depending on your meters. For automatic **net_metering** with **Carry forward energy credit**, enter the confirmed last day of credit in **Final settlement date** and finish the wizard. Leave it blank if unknown. This date closes the period and resets credit the following day. Do not enter a payment deadline or routine meter reading date.
+2. Reopen **Configure → Surplus settlement reminders**. Check the date and enable **Show local notifications**.
+3. In **Days before settlement**, enter up to 12 comma-separated integers from 0 to 365. The default **30, 7, 1, 0** includes settlement day.
+4. Set **Minimum surplus (kWh)** to **10** for balances of at least 10 kWh or leave **0** for any positive balance. Choose **en** under **Notification language**.
+5. For push, select your own devices under **Push to phones (optional)**. The example uses a simulated phone and tablet. Leave the list empty for local reminders only. Select **Submit**. If the list is missing, check [Companion App setup](guide.md#push-to-a-phone-or-tablet).
+
+![Reminder days and minimum surplus](images/solar-settlement-alert-en.png)
+
+In this example, **Notifications** shows 54.64 kWh seven days before final settlement. This is the estimated balance when the reminder was sent. It may change before settlement.
+
+![Seven-day surplus reminder in English](images/solar-notice-en.png)
 
 ### Net metering
 

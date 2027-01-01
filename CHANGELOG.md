@@ -1,7 +1,22 @@
 # EnergyCost changelog
 
-- Document version: 15
-- Last modified: 2026-12-31
+- Document version: 20
+- Last modified: 2027-01-01
+
+## 1.5.0-rc.1 · 2027-01-01 · Prerelease
+
+[Testing and rollback](MARKETPLACE.md#rc) · [Δοκιμή και επαναφορά](MARKETPLACE.md#rc-el)
+
+- Add optional live AC/DC storage tracking using two energy registers or signed power with direct grid meters. Keep battery corrections separate from grid settlement.
+- Distinguish new surplus, opening credit used and remaining credit on the solar card and in CSV. Correct the net metering bill caption and show forecast sample count.
+- Support advances deducted before VAT when reconciling full net metering bills.
+
+- Support optional Companion App push to selected phones alongside local reminders. A failed phone does not interrupt billing or other recipients.
+- Add optional local surplus reminders for live net metering with a confirmed final settlement date, configurable days, language and minimum credit.
+
+- Support automatic solar cycles, optional net metering credit carry, one-time final settlement, opening credit corrections and solar columns in history exports.
+- Project measured import, export and generation separately and estimate the bill after settlement. Expose history coverage and forecast quality.
+- Keep existing manual entries and direct or virtual meters. Time windows and batteries remain outside the solar projection model.
 
 ## 1.4.0 · 2026-12-31
 
